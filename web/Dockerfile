@@ -1,4 +1,4 @@
-FROM nginx:1.31.9-alpine
+FROM nginx:1.31.10-alpine
 ARG VERSION
 ENV VERSION=$VERSION
 
