@@ -28,7 +28,7 @@
     "folder-hash": "^6.0.0",
     "lucos_navbar": "^2.3.2",
     "style-loader": "^4.0.0",
-    "minimizer-webpack-plugin": "^5.16.0",
+    "minimizer-webpack-plugin": "^5.16.1",
     "webpack-cli": "^7.3.3"
   },
   "overrides": {
