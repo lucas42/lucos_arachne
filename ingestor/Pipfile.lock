@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "92fabc54c2cb40b9ce8f70aa433e6cc9d9d1f87aa5214a46a454aeb7389060ff"
+            "sha256": "39ebabf222b0c6f95f06ca5edd1a501e974d8b6b9c1662cd8a0352883c1e999a"
         },
         "pipfile-spec": 6,
         "requires": {},
@@ -237,7 +237,6 @@
                 "sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed",
                 "sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
             ],
-            "index": "pypi",
             "markers": "python_version >= '3.10'",
             "version": "==3.22"
         },
@@ -252,12 +251,12 @@
         },
         "lucos-schedule-tracker-pythonclient": {
             "hashes": [
-                "sha256:5f5398f77934141d13d1e55d49b2754e03a65d2d72498244e589b3497a46d218",
-                "sha256:ecf4e48d9aafd1ab3b5af5ea48103acbbc5fc197a135988717a4e77067f07c44"
+                "sha256:2e808088158dc17ab4050c08936de3214d1d023153b60c9c34786d14bc4c680c",
+                "sha256:baca5fe7562fd86675b8fe455a06eededae1672950a132d1e62c677f62b27fae"
             ],
             "index": "pypi",
             "markers": "python_version >= '3.8'",
-            "version": "==2.0.26"
+            "version": "==2.0.27"
         },
         "pyparsing": {
             "hashes": [
@@ -305,11 +304,11 @@
         },
         "urllib3": {
             "hashes": [
-                "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
-                "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63"
+                "sha256:12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435",
+                "sha256:e7d3300530d62cdca7358781619e2d9ec169098e948ec0a2c5bef45b652f6b95"
             ],
             "markers": "python_version >= '3.10'",
-            "version": "==2.8.0"
+            "version": "==2.8.1"
         }
     },
     "develop": {}
