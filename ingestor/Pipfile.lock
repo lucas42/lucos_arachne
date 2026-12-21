@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "39ebabf222b0c6f95f06ca5edd1a501e974d8b6b9c1662cd8a0352883c1e999a"
+            "sha256": "b014efaf77d093c422ecf4611920818276594c8c12af003e8bd189ba2e8f00b8"
         },
         "pipfile-spec": 6,
         "requires": {},
@@ -251,21 +251,21 @@
         },
         "lucos-schedule-tracker-pythonclient": {
             "hashes": [
-                "sha256:2e808088158dc17ab4050c08936de3214d1d023153b60c9c34786d14bc4c680c",
-                "sha256:baca5fe7562fd86675b8fe455a06eededae1672950a132d1e62c677f62b27fae"
+                "sha256:6a1ab1a5c4fd28b179593155d49294940be8627d24b7c1339d63a760ac7d4e86",
+                "sha256:8bc9e068d8da4b7f8ecb065c93e1a4cbd6cc89b8952181243c7687e791c2f6f8"
             ],
             "index": "pypi",
             "markers": "python_version >= '3.8'",
-            "version": "==2.0.27"
+            "version": "==2.0.28"
         },
         "pyparsing": {
             "hashes": [
-                "sha256:928ae7e20211f3b6f3915a72f06a0cfd29ab9d24279dd6346b6b1a7146397d36",
-                "sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4"
+                "sha256:908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac",
+                "sha256:dc235457bb2f8ec8dd7c902195634c4287a65c7a8cd616570a530538299fc260"
             ],
             "index": "pypi",
             "markers": "python_version >= '3.9'",
-            "version": "==3.3.3"
+            "version": "==3.3.4"
         },
         "rdflib": {
             "hashes": [
