@@ -6,7 +6,7 @@ WORKDIR /usr/src/app
 
 COPY package* ./
 
-RUN npm install
+RUN npm ci
 
 COPY src .
 COPY webpack.config.js .
@@ -16,7 +16,7 @@ COPY scripts scripts
 RUN npm run build
 
 RUN rm -rf node_modules client service-worker webpack*
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 
 ENV NODE_ENV production
 
