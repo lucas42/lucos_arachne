@@ -42,7 +42,7 @@ jobs:
           command: shellcheck --severity=warning $(find . -name "*.sh" -not -path "*/node_modules/*")
   test-explore:
     docker:
-      - image: cimg/node:22.14
+      - image: cimg/node:26.15
     steps:
       - checkout
       - run:
