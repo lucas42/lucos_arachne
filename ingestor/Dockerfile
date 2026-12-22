@@ -29,7 +29,7 @@ USER jobrunner
 WORKDIR /home/jobrunner
 
 COPY Pipfile* ./
-RUN pipenv install
+RUN pipenv sync
 
 ARG VERSION
 ENV VERSION=$VERSION
