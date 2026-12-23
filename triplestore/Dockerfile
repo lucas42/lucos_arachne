@@ -7,7 +7,7 @@ RUN mvn -q dependency:copy-dependencies \
     -DexcludeTransitive=true \
     -Dmdep.stripVersion=true
 
-FROM eclipse-temurin:25.0.5.1_2-jre-noble
+FROM eclipse-temurin:26.0.2.1_1-jre-noble
 ARG VERSION
 ENV VERSION=$VERSION
 
