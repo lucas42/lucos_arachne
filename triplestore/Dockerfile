@@ -1,4 +1,4 @@
-FROM maven:3.10.0-eclipse-temurin-26-noble AS build
+FROM maven:3.10.2-eclipse-temurin-25-noble AS build
 WORKDIR /build
 COPY pom.xml .
 RUN mvn -q dependency:copy-dependencies \
