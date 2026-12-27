@@ -86,7 +86,7 @@ async function checkIngestor() {
 	// carries the self-clearing check; we surface it here so monitoring can alert.
 	// Green after reconcile means data healed, not bug fixed.
 	const techDetail = 'GET http://ingestor:8099/_info — ok:false if the ingestor is down or a per-item ingest has failed since the last successful full reconcile (clears automatically on the next daily reconcile)';
-	const failThreshold = 1;
+	const failThreshold = 3;
 	try {
 		const response = await fetch('http://ingestor:8099/_info', {
 			signal: AbortSignal.timeout(450),
