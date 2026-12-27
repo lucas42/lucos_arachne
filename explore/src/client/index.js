@@ -10,13 +10,15 @@ if (yasgui_container) {
 		window.history.pushState(true, null, window.location.pathname);
 	}
 
-	new Yasgui(yasgui_container, {
-		requestConfig: {
-			endpoint: window.location.origin+"/sparql",
-			headers: () => ({
-				Authorization: `basic ${yasgui_container.dataset.auth}`,
-			}),
-		},
+	const endpoint = window.location.origin+"/explore/sparql";
+	const yasgui = new Yasgui(yasgui_container, {
+		requestConfig: { endpoint },
 		copyEndpointOnNewTab: false,
 	});
+
+	// Tabs saved in localStorage keep the endpoint they were created with
+	for (const tabId of yasgui.persistentConfig.getTabs()) {
+		const tab = yasgui.getTab(tabId);
+		if (tab.getEndpoint() === window.location.origin+"/sparql") tab.setEndpoint(endpoint);
+	}
 }

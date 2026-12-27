@@ -6,6 +6,7 @@ import { computeDisplayLabels } from './disambiguate.js';
 import { formatYearRange } from './formatYearRange.js';
 import { sortContainedIn } from './sortContainedIn.js';
 import { validateIri } from './validateIri.js';
+import { sparqlProxy } from './sparqlProxy.js';
 import { findPrimaryUri, shouldRedirectToPrimary, filterClosurePredicates, buildClosureLinks } from './sameAsHelpers.js';
 
 const app = express();
@@ -165,10 +166,12 @@ app.get('/', catchErrors(async (req, res) => {
 	res.render('index');
 }));
 app.get('/sparql-explorer', catchErrors(async (req, res) => {
-	res.render('sparql', {
-		sparql_auth: Buffer.from(`lucos_arachne:${process.env.KEY_LUCOS_ARACHNE}`).toString('base64'),
-	});
+	res.render('sparql');
 }));
+const parseSparqlForm = express.urlencoded({ extended: false, limit: '1mb' });
+app.route('/sparql')
+	.get(catchErrors(sparqlProxy))
+	.post(parseSparqlForm, catchErrors(sparqlProxy));
 app.get('/timeline', catchErrors(async (req, res) => {
 	const bindings = await sparqlFetch(`
 		PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
@@ -650,6 +653,7 @@ app.get('/predicate-objects', catchErrors(async (req, res) => {
 
 // Error Handler
 app.use((error, req, res, next) => {
+	if (res.headersSent) return next(error);
 	res.status(error.status || 500);
 	console.error(error.stack);
 	if (req.accepts('html')) {
