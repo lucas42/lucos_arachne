@@ -2,6 +2,15 @@ import 'lucos_navbar';
 import Yasgui from "@zazuko/yasgui";
 import "@zazuko/yasgui/build/yasgui.min.css";
 
+// Remove the whole figure, caption and all, if its image fails to load
+const itemImage = document.querySelector(".item-image img");
+if (itemImage) {
+	const removeFigure = () => itemImage.closest("figure").remove();
+	itemImage.addEventListener("error", removeFigure);
+	// It may already have failed before this script ran
+	if (itemImage.complete && itemImage.naturalWidth === 0) removeFigure();
+}
+
 const yasgui_container = document.getElementById("yasgui");
 if (yasgui_container) {
 

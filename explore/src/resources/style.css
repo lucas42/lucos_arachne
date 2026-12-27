@@ -74,6 +74,7 @@ body {
 }
 .item-info {
 	margin: 10px;
+	display: flow-root; /* contain the floated image */
 }
 .item-links {
 	display: flex;
@@ -96,6 +97,47 @@ body {
 }
 .item-links a:active {
 	border-style: inset;
+}
+.item-image {
+	float: right;
+	width: fit-content;
+	max-width: 240px;
+	margin: 10px 0 10px 15px;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+/* --width and --ratio are only set when the image's size is known, which reserves space for it */
+.item-image img {
+	display: block;
+	margin: auto;
+	width: var(--width, auto);
+	height: auto;
+	max-width: 100%;
+	max-height: 320px;
+	background: #fff;
+}
+/* Artist photos' sizes aren't known, so hold space for the usual shape without distorting any other */
+.item-image:not([style]) img {
+	width: 240px;
+	aspect-ratio: 544 / 306;
+	object-fit: contain;
+}
+.item-image figcaption {
+	font-size: 0.8em;
+}
+@media (max-width: 600px) {
+	.item-image {
+		float: none;
+		margin: 10px auto;
+		max-width: 100%;
+	}
+	.item-image img {
+		width: min(var(--width, 100%), calc(200px * var(--ratio, 100)));
+		max-height: 200px;
+	}
+	.item-image:not([style]) img {
+		width: min(100vw - 60px, 356px);
+	}
 }
 .predicate-label {
 	text-transform: capitalize;
