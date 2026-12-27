@@ -22,5 +22,8 @@ if [ -d "$DB_DIR" ]; then
     fi
 fi
 
-USERS=`echo $CLIENT_KEYS | sed -e "s/:[^=]*=/=/g" | sed -e "s/;/\n/g"` envsubst < shiro.ini.template > run/shiro.ini
+# Only these client systems get a Fuseki account (separate multiple names with "|").
+# Some other keys in CLIENT_KEYS are shown in web pages, so must not grant access.
+FUSEKI_CLIENTS="lucos_arachne"
+USERS=$(echo "$CLIENT_KEYS" | tr ';' '\n' | sed -nE "s/^($FUSEKI_CLIENTS):[^=]*=/\1=/p") envsubst < shiro.ini.template > run/shiro.ini
 java $JVM_ARGS -jar jena-fuseki-server.jar --timeout=30000
