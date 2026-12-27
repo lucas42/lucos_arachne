@@ -388,6 +388,12 @@ def test_invalid_uri_field_returns_400(event_type, field, bad_value):
         mock.assert_not_called()
 
 
+def test_event_with_no_url_is_still_accepted():
+    # albumDeleted events carry no url (lucas42/lucos_arachne#1014)
+    status, _ = _make_request({"type": "albumDeleted", "source": "lucos_eolas"})
+    assert status == 202
+
+
 # ---------------------------------------------------------------------------
 # Auth — missing or invalid token returns 401
 # ---------------------------------------------------------------------------
