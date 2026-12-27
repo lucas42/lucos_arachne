@@ -1,5 +1,5 @@
 #! /usr/local/bin/python3
-import json, sys, os, time, traceback, threading
+import json, re, sys, os, time, traceback, threading
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from authorised_fetch import fetch_url
@@ -19,6 +19,14 @@ _failed_ingestion_count = 0
 _last_failure_at = None   # float timestamp of most recent per-item failure, or None
 _counter_lock = threading.Lock()
 _executor = ThreadPoolExecutor(max_workers=10)
+
+_URI_FIELDS = ("url", "sourceUri", "targetUri")
+# These are interpolated into SPARQL Update strings, so nothing which could close an <IRI> is allowed
+_URI_PATTERN = re.compile(r'https?://[^\s<>"{}|^`\\\x00-\x1f\x7f-\x9f]+', re.IGNORECASE)
+
+
+def _is_valid_uri(value):
+	return isinstance(value, str) and _URI_PATTERN.fullmatch(value) is not None
 
 
 def _increment_failure():
@@ -155,6 +163,11 @@ class WebhookHandler(BaseHTTPRequestHandler):
 		if not any(event_type.endswith(suffix) for suffix in ("Created", "Added", "Updated", "Linked", "Unlinked", "Deleted", "Merged")):
 			self.send_error(404, "Webhook type Not Found")
 			return
+		for field in _URI_FIELDS:
+			if field in event and not _is_valid_uri(event[field]):
+				print(f"Rejecting {event_type} webhook with invalid {field}: {event[field]!r}")
+				self.send_error(400, f"Invalid {field}")
+				return
 		_executor.submit(_process_event, event)
 		self.send_response(202, "Accepted")
 		self.send_header("Content-type", "text/plain")

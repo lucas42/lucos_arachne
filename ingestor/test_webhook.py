@@ -357,6 +357,38 @@ def test_unknown_event_type_returns_404():
 
 
 # ---------------------------------------------------------------------------
+# Invalid URI fields return 400 before anything is processed
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("event_type,field", [
+    ("albumDeleted", "url"),
+    ("itemMerged", "sourceUri"),
+    ("itemMerged", "targetUri"),
+])
+@pytest.mark.parametrize("bad_value", [
+    "https://eolas.l42.eu/metadata/1> ?p ?o } } ; DROP ALL #",
+    "https://eolas.l42.eu/metadata/1>",
+    "https://eolas.l42.eu/metadata/1\n",
+    "https://eolas.l42.eu/metadata/\\u003E",
+    "/metadata/1",
+    "file:///etc/passwd",
+    "",
+    None,
+    ["https://eolas.l42.eu/metadata/1"],
+])
+def test_invalid_uri_field_returns_400(event_type, field, bad_value):
+    event = {"type": event_type, "source": "lucos_eolas"}
+    for name in ("url", "sourceUri", "targetUri"):
+        event[name] = "https://eolas.l42.eu/metadata/1"
+    event[field] = bad_value
+    status, _ = _make_request(event)
+    assert status == 400
+    for mock in (_fetch_url_mock, _replace_item_mock, _delete_item_mock, _merge_items_mock, _delete_doc_mock):
+        mock.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
 # Auth — missing or invalid token returns 401
 # ---------------------------------------------------------------------------
 
