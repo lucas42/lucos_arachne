@@ -89,8 +89,8 @@ export function createImageChooser({ sparql, rawSparql, wikimedia, fetch = globa
 	async function artistOfWork(closureUris) {
 		const rows = await sparql(`${PREFIXES}
 			SELECT ?track ?maker ?name ?mbid WHERE {
-				VALUES ?work { ${values(closureUris)} }
-				{ BIND(?work AS ?track) ?track a <${TRACK}> } UNION { ?track media:onAlbum ?work }
+				{ VALUES ?track { ${values(closureUris)} } ?track a <${TRACK}> }
+				UNION { VALUES ?album { ${values(closureUris)} } ?track media:onAlbum ?album }
 				OPTIONAL { ?track foaf:maker ?maker . OPTIONAL { ?maker skos:prefLabel ?name . ${englishFilter('name')} } }
 				OPTIONAL { ?track dcterms:creator ?mbid . ${mbidFilter} }
 			}
@@ -130,15 +130,27 @@ export function createImageChooser({ sparql, rawSparql, wikimedia, fetch = globa
 		return { ...found.image, uri: links.find(l => l.title === found.title).uri };
 	}
 
+	// Looked up on its own: joined to the places query, this takes seconds on real data.
+	async function typeName(typeUris) {
+		if (typeUris.length === 0) return null;
+		const rows = await sparql(`${PREFIXES}
+			SELECT ?typeName WHERE {
+				VALUES ?type { ${values(typeUris)} }
+				?type skos:prefLabel ?typeName . ${englishFilter('typeName')}
+			} ORDER BY ?typeName LIMIT 1
+		`);
+		return rows[0]?.typeName.value.toLowerCase() ?? null;
+	}
+
 	// containedIn is transitive, so every containing place is listed directly. The
 	// nearest is the one which is itself contained in the most others.
 	async function containingPlaceImage(closureUris) {
 		const rows = await sparql(`${PREFIXES}
-			SELECT ?place ?name ?typeName ?higher WHERE {
+			SELECT ?place ?name ?type ?higher WHERE {
 				VALUES ?item { ${values(closureUris)} }
 				?item eolas:containedIn ?place .
 				OPTIONAL { ?place skos:prefLabel ?name . ${englishFilter('name')} }
-				OPTIONAL { ?place a ?type . ?type skos:prefLabel ?typeName . ${englishFilter('typeName')} }
+				OPTIONAL { ?place a ?type }
 				OPTIONAL { ?place eolas:containedIn ?higher }
 			}
 		`);
@@ -146,14 +158,16 @@ export function createImageChooser({ sparql, rawSparql, wikimedia, fetch = globa
 		for (const row of rows) {
 			const uri = uriOf(row.place);
 			if (!uri || closureUris.includes(uri)) continue;
-			if (!places.has(uri)) places.set(uri, { uri, name: row.name?.value ?? uri, relation: row.typeName?.value.toLowerCase() ?? 'place', higher: new Set() });
+			if (!places.has(uri)) places.set(uri, { uri, name: row.name?.value ?? uri, types: new Set(), higher: new Set() });
+			if (uriOf(row.type)) places.get(uri).types.add(row.type.value);
 			if (uriOf(row.higher)) places.get(uri).higher.add(row.higher.value);
 		}
 		if (places.size === 0) return null;
 		const nearestFirst = [...places.values()].sort((a, b) => b.higher.size - a.higher.size || a.name.localeCompare(b.name));
 		const image = await wikimediaImage(nearestFirst.map(p => p.uri));
 		if (!image) return null;
-		const { uri, name, relation } = places.get(image.uri);
+		const { uri, name, types } = places.get(image.uri);
+		const relation = await typeName([...types]) ?? 'place';
 		return { ...image, isPerson: false, related: { uri, name, relation } };
 	}
 
