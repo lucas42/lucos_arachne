@@ -30,6 +30,13 @@ export async function sparqlProxy(req, res) {
 	res.status(response.status);
 	const contentType = response.headers.get('content-type');
 	if (contentType) res.set('content-type', contentType);
+	res.set('x-content-type-options', 'nosniff');
 	if (!response.body) return res.end();
-	await pipeline(Readable.fromWeb(response.body), res);
+	try {
+		await pipeline(Readable.fromWeb(response.body), res);
+	} catch (error) {
+		// Headers are already sent, so the only option is to drop the connection
+		console.warn('SPARQL response not completed:', error.message);
+		res.destroy();
+	}
 }

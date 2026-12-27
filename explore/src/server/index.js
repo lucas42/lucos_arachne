@@ -653,6 +653,7 @@ app.get('/predicate-objects', catchErrors(async (req, res) => {
 
 // Error Handler
 app.use((error, req, res, next) => {
+	if (res.headersSent) return next(error);
 	res.status(error.status || 500);
 	console.error(error.stack);
 	if (req.accepts('html')) {

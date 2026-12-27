@@ -36,6 +36,7 @@ test('forwards only query parameters, to the read-only endpoint', async () => {
 	assert.equal(response.status, 200);
 	assert.equal(body, 'results');
 	assert.match(response.headers.get('content-type'), /^text\/turtle/);
+	assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
 	assert.equal(upstream[0].url, 'http://triplestore:3030/arachne/sparql');
 	assert.equal(upstream[0].body, 'query=ASK+%7B%7D&named-graph-uri=a&named-graph-uri=b');
 	assert.equal(upstream[0].headers.accept, 'text/turtle');
@@ -54,3 +55,30 @@ for (const site of ['cross-site', 'same-site', 'none', undefined]) {
 		assert.equal(upstream.length, 0);
 	});
 }
+
+test('a client disconnecting mid-result does not reach the error handler', async () => {
+	let cancelled;
+	const upstreamCancelled = new Promise(resolve => cancelled = resolve);
+	mock.method(globalThis, 'fetch', async () => new Response(new ReadableStream({
+		start: controller => controller.enqueue(new TextEncoder().encode('first chunk')),
+		cancel: () => cancelled(),
+	})));
+	mock.method(console, 'warn', () => {});
+	const errors = [];
+	const app = express();
+	let handled;
+	const finished = new Promise(resolve => handled = resolve);
+	app.get('/sparql', (req, res, next) => sparqlProxy(req, res).then(handled, next));
+	app.use((error, req, res, next) => { errors.push(error); handled(); });
+	const server = app.listen(0);
+	try {
+		const controller = new AbortController();
+		const response = await realFetch(`http://127.0.0.1:${server.address().port}/sparql`, { headers: sameOrigin, signal: controller.signal });
+		await response.body.getReader().read();
+		controller.abort();
+		await Promise.all([finished, upstreamCancelled]);
+		assert.deepEqual(errors, []);
+	} finally {
+		server.close();
+	}
+});
