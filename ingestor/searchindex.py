@@ -1,5 +1,6 @@
 import json, os, sys, re
 from rdflib import Graph, Namespace, RDF, RDFS, FOAF, SKOS, DC, Literal, URIRef
+from iris import binding_iri
 from rdflib.namespace import DCTERMS, OWL
 import typesense
 import urllib.parse
@@ -468,7 +469,8 @@ def compute_person_closures(session, contacts_graph_uri: str) -> list:
 		data={"query": f"SELECT DISTINCT ?p WHERE {{ GRAPH ?g {{ ?p a <{FOAF_PERSON}> }} }}"},
 	)
 	resp.raise_for_status()
-	all_persons = {b["p"]["value"] for b in resp.json()["results"]["bindings"]}
+	# These URIs get pasted into the labels query, so only safe IRIs are used
+	all_persons = {binding_iri(b["p"]) for b in resp.json()["results"]["bindings"]} - {None}
 	if not all_persons:
 		return []
 
@@ -492,10 +494,11 @@ def compute_person_closures(session, contacts_graph_uri: str) -> list:
 	)
 	resp.raise_for_status()
 	same_as_pairs = [
-		(b["a"]["value"], b["b"]["value"])
+		(binding_iri(b["a"]), b["b"]["value"])
 		for b in resp.json()["results"]["bindings"]
-		if b["b"]["value"] in all_persons  # target must be a known Person
+		if b["b"]["type"] == "uri" and b["b"]["value"] in all_persons  # target must be a known Person
 	]
+	same_as_pairs = [(a, b) for a, b in same_as_pairs if a is not None]
 
 	# Derive the set of MusicArtist URIs that participate in at least one Person
 	# closure (i.e. have an explicit owl:sameAs to a known Person).  Standalone

@@ -33,4 +33,6 @@
 :dataset rdf:type tdb2:DatasetTDB ;
 	tdb2:location "/fuseki/run/databases/arachne" ;
 	tdb2:unionDefaultGraph true ;
+	# No SERVICE clauses: they make the triplestore send requests to any address, carrying data.
+	ja:context [ ja:cxtName "arq:httpServiceAllowed" ; ja:cxtValue "false" ] ;
 .

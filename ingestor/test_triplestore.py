@@ -562,7 +562,7 @@ def _sym_prop_response(prop_uris):
     resp = MagicMock()
     resp.ok = True
     resp.raise_for_status = MagicMock()
-    resp.json.return_value = {"results": {"bindings": [{"p": {"value": p}} for p in prop_uris]}}
+    resp.json.return_value = {"results": {"bindings": [{"p": {"type": "uri", "value": p}} for p in prop_uris]}}
     return resp
 
 
@@ -572,7 +572,7 @@ def _pairs_response(pairs):
     resp.ok = True
     resp.raise_for_status = MagicMock()
     resp.json.return_value = {
-        "results": {"bindings": [{"s": {"value": s}, "o": {"value": o}} for s, o in pairs]}
+        "results": {"bindings": [{"s": {"type": "uri", "value": s}, "o": {"type": "uri", "value": o}} for s, o in pairs]}
     }
     return resp
 
@@ -750,3 +750,62 @@ def test_diff_refuses_new_content_containing_unsafe_iri(hostile):
         with pytest.raises(triplestore.UnsafeIRIError):
             triplestore.diff_graph_in_triplestore(_GRAPH_URI, hostile, "application/n-triples")
     mock_post.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Stored values pasted into queries and Turtle (#1017)
+# ---------------------------------------------------------------------------
+
+_HOSTILE = "http://example.com/x> } SERVICE <http://example.com/> {"
+
+
+def _uri(value):
+    return {"type": "uri", "value": value}
+
+
+def _literal(value):
+    return {"type": "literal", "value": value}
+
+
+def _bnode(value):
+    return {"type": "bnode", "value": value}
+
+
+def test_compute_inferences_skips_values_which_are_not_safe_iris(capsys):
+    queries = []
+
+    def post(url, headers=None, data=None, **kwargs):
+        query = data["query"]
+        queries.append(query)
+        response = MagicMock()
+        if "owl#TransitiveProperty>" in query:
+            bindings = [{"p": _uri("https://example.com/within")}, {"p": _uri(_HOSTILE)}, {"p": _literal("within")}]
+        elif "owl#inverseOf>" in query:
+            bindings = [
+                {"p1": _uri("https://example.com/has"), "p2": _literal("http://example.com/of")},
+                {"p1": _uri("https://example.com/made"), "p2": _uri("https://example.com/maker")},
+            ]
+        elif "<https://example.com/within>" in query:
+            # a -> blank node -> c, plus objects which mustn't be pasted
+            bindings = [
+                {"s": _uri("https://example.com/a"), "o": _bnode("b0")},
+                {"s": _bnode("b0"), "o": _uri("https://example.com/c")},
+                {"s": _uri("https://example.com/a"), "o": _uri(_HOSTILE)},
+            ]
+        elif "<https://example.com/made>" in query:
+            bindings = [{"s": _uri("https://example.com/a"), "o": _literal('x> <https://example.com/forged> <y')}]
+        else:
+            bindings = []
+        response.json.return_value = {"results": {"bindings": bindings}}
+        return response
+
+    with patch.object(triplestore.session, "post", side_effect=post), \
+         patch.object(triplestore, "get_source_hash", return_value=None), \
+         patch.object(triplestore, "set_source_hash"), \
+         patch.object(triplestore, "execute_sparql_update"), \
+         patch.object(triplestore, "diff_graph_in_triplestore", return_value=None) as diff:
+        triplestore.compute_inferences()
+
+    assert not any("SERVICE" in query for query in queries)
+    assert diff.call_args.args[1] == "<https://example.com/a> <https://example.com/within> <https://example.com/c> ."
+    assert "isn't a safe IRI" in capsys.readouterr().out
