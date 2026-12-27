@@ -11,7 +11,7 @@ const CONTACT = 'https://contacts.l42.eu/people/5';
 const COUNTY = 'https://eolas.l42.eu/metadata/place/2/';
 const COUNTRY = 'https://eolas.l42.eu/metadata/place/3/';
 
-const u = value => ({ value });
+const u = value => ({ type: 'uri', value });
 
 // A fake triplestore and image sources. `photo` is the artist photo's HTTP status.
 function setup({ types = [], work = [], mbids = [MBID], places = [], links = {}, images = [], photo = 200, wikimedia, timeoutMs } = {}) {
@@ -111,6 +111,13 @@ for (const photo of [200, 404]) {
 		}
 	});
 }
+
+test('literals in results are never treated as URIs', async () => {
+	const literal = { type: 'literal', value: '> } injected' };
+	const work = [{ track: u('t1'), maker: literal }];
+	assert.strictEqual(await setup({ types: [TRACK], work }).choose(), null);
+	assert.strictEqual(await setup({ places: [{ place: literal }] }).choose(), null);
+});
 
 test('a failing source doesn\'t stop the page or the next source', async () => {
 	const wikimedia = async () => { throw new Error('boom'); };

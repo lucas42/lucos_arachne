@@ -68,4 +68,6 @@ test('rejects image URLs on any other host or path', async () => {
 
 test('reduces HTML to plain text', () => {
 	assert.strictEqual(toPlainText('<style>.a{}</style><p>A &lt;b&gt;\n  &#233;</p>'), 'A <b> é');
+	assert.strictEqual(toPlainText('Unknown author<span style="display: none;">Unknown author</span>'), 'Unknown author');
+	assert.strictEqual(toPlainText('<div style="display:none"><b>a</b><br>b</div>c<br/>d'), 'c d');
 });

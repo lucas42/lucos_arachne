@@ -14,10 +14,35 @@ const CACHE_MS = 24 * 60 * 60 * 1000;
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
+const VOID_ELEMENTS = ['br', 'hr', 'img', 'input', 'link', 'meta', 'wbr'];
+const MAX_HTML_LENGTH = 10000;
+
+// The text a browser would show: without tags, styles, scripts or hidden elements.
+function visibleText(html) {
+	const open = []; // { name, hidden } for each unclosed element
+	let text = '';
+	// Splitting on a capture group puts the tags at the odd positions
+	html.split(/(<[^<>]*>)/).forEach((part, i) => {
+		if (i % 2 === 0) {
+			if (!open.some(element => element.hidden)) text += part;
+			return;
+		}
+		const name = part.match(/^<\/?([a-z0-9]+)/i)?.[1].toLowerCase();
+		if (!name) return;
+		if (part.startsWith('</')) {
+			const index = open.map(element => element.name).lastIndexOf(name);
+			if (index >= 0) open.length = index;
+		} else if (name === 'br') {
+			text += ' ';
+		} else if (!VOID_ELEMENTS.includes(name) && !part.endsWith('/>')) {
+			open.push({ name, hidden: name === 'style' || name === 'script' || /display:\s*none/i.test(part) });
+		}
+	});
+	return text;
+}
+
 export function toPlainText(html) {
-	return (html || '')
-		.replace(/<(style|script)\b[\s\S]*?<\/\1\s*>/gi, '')
-		.replace(/<[^>]*>/g, '')
+	return visibleText((html || '').slice(0, MAX_HTML_LENGTH))
 		.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (match, entity) => {
 			if (entity[0] !== '#') return ENTITIES[entity.toLowerCase()] ?? match;
 			const code = entity[1].toLowerCase() === 'x' ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);

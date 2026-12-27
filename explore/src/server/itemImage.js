@@ -29,7 +29,9 @@ const PREFIXES = `
 const values = uris => uris.map(u => `<${u}>`).join(' ');
 const mbidFilter = `FILTER(STRSTARTS(STR(?mbid), "${MBID_PREFIX}"))`;
 const englishFilter = name => `FILTER(LANG(?${name}) = "" || LANGMATCHES(LANG(?${name}), "en"))`;
-const distinct = (rows, key) => [...new Set(rows.map(r => r[key]?.value).filter(Boolean))];
+// Results get written into later queries, so only ever take URIs from them
+const uriOf = binding => binding?.type === 'uri' ? binding.value : null;
+const distinct = (rows, key) => [...new Set(rows.map(r => uriOf(r[key])).filter(Boolean))];
 
 function wikipediaTitle(dbpediaUri) {
 	const slug = dbpediaUri.slice(DBPEDIA_PREFIX.length);
@@ -94,7 +96,7 @@ export function createImageChooser({ sparql, rawSparql, wikimedia, fetch = globa
 			}
 		`);
 		const makers = distinct(rows, 'maker');
-		if (makers.length !== 1 || rows.some(r => !r.maker)) return null;
+		if (makers.length !== 1 || rows.some(r => !uriOf(r.maker))) return null;
 		const mbids = distinct(rows, 'mbid');
 		if (mbids.length > 1) return null;
 		const mbid = mbids[0] ?? await artistMbid(makers[0]);
@@ -142,10 +144,10 @@ export function createImageChooser({ sparql, rawSparql, wikimedia, fetch = globa
 		`);
 		const places = new Map();
 		for (const row of rows) {
-			const uri = row.place.value;
-			if (closureUris.includes(uri)) continue;
+			const uri = uriOf(row.place);
+			if (!uri || closureUris.includes(uri)) continue;
 			if (!places.has(uri)) places.set(uri, { uri, name: row.name?.value ?? uri, relation: row.typeName?.value.toLowerCase() ?? 'place', higher: new Set() });
-			if (row.higher) places.get(uri).higher.add(row.higher.value);
+			if (uriOf(row.higher)) places.get(uri).higher.add(row.higher.value);
 		}
 		if (places.size === 0) return null;
 		const nearestFirst = [...places.values()].sort((a, b) => b.higher.size - a.higher.size || a.name.localeCompare(b.name));

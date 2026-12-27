@@ -40,7 +40,7 @@
 									<div>Image of the <%= related.relation %>: <a href="/explore/item?uri=<%= encodeURIComponent(related.uri) %>"><%= related.name %></a></div>
 								<% } %>
 								<% if (credit) { %>
-									<div class="item-image-credit">Photo: <% if (credit.author) { %><%= credit.author %>, <% } %><% if (credit.licenceUrl) { %><a href="<%= credit.licenceUrl %>"><%= credit.licence %></a><% } else { %><%= credit.licence %><% } %>, via <% if (credit.sourcePage) { %><a href="<%= credit.sourcePage %>">Wikimedia Commons</a><% } else { %>Wikimedia Commons<% } %></div>
+									<div class="item-image-credit">Image: <% if (credit.author) { %><%= credit.author %>, <% } %><% if (credit.licenceUrl) { %><a href="<%= credit.licenceUrl %>"><%= credit.licence %></a><% } else { %><%= credit.licence %><% } %>, via <% if (credit.sourcePage) { %><a href="<%= credit.sourcePage %>">Wikimedia Commons</a><% } else { %>Wikimedia Commons<% } %></div>
 								<% } %>
 							</figcaption>
 						<% } %>

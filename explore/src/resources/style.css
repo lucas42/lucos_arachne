@@ -116,6 +116,12 @@ body {
 	max-height: 320px;
 	background: #fff;
 }
+/* Artist photos' sizes aren't known, so hold space for the usual shape without distorting any other */
+.item-image:not([style]) img {
+	width: 240px;
+	aspect-ratio: 544 / 306;
+	object-fit: contain;
+}
 .item-image figcaption {
 	font-size: 0.8em;
 }
@@ -130,7 +136,7 @@ body {
 		max-height: 200px;
 	}
 	.item-image:not([style]) img {
-		width: auto;
+		width: min(100vw - 60px, 356px);
 	}
 }
 .predicate-label {
