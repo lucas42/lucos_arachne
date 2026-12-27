@@ -43,12 +43,12 @@ def test_get_valid_keys_empty_when_not_set():
 
 
 def test_get_valid_keys_single_pair():
-	os.environ["CLIENT_KEYS"] = "svc=mytoken"
+	os.environ["CLIENT_KEYS"] = "lucos_loganne:production=mytoken"
 	assert _get_valid_keys() == {"mytoken"}
 
 
 def test_get_valid_keys_multiple_pairs():
-	os.environ["CLIENT_KEYS"] = "a=tokenA;b=tokenB"
+	os.environ["CLIENT_KEYS"] = "lucos_loganne:production=tokenA;lucos_loganne:development=tokenB"
 	assert _get_valid_keys() == {"tokenA", "tokenB"}
 
 
@@ -60,35 +60,41 @@ def test_no_client_keys_rejects():
 
 
 def test_valid_token_accepted():
-	os.environ["CLIENT_KEYS"] = "svc=mysecrettoken"
+	os.environ["CLIENT_KEYS"] = "lucos_loganne:production=mysecrettoken"
 	assert is_authorised({"Authorization": "Bearer mysecrettoken"}) is True
 
 
 def test_missing_header_rejected():
-	os.environ["CLIENT_KEYS"] = "svc=mysecrettoken"
+	os.environ["CLIENT_KEYS"] = "lucos_loganne:production=mysecrettoken"
 	assert is_authorised({}) is False
 
 
 def test_invalid_token_rejected():
-	os.environ["CLIENT_KEYS"] = "svc=mysecrettoken"
+	os.environ["CLIENT_KEYS"] = "lucos_loganne:production=mysecrettoken"
 	assert is_authorised({"Authorization": "Bearer wrongtoken"}) is False
 
 
 def test_no_bearer_prefix_rejected():
-	os.environ["CLIENT_KEYS"] = "svc=mysecrettoken"
+	os.environ["CLIENT_KEYS"] = "lucos_loganne:production=mysecrettoken"
 	assert is_authorised({"Authorization": "mysecrettoken"}) is False
 
 
 def test_multiple_keys_first_matches():
-	os.environ["CLIENT_KEYS"] = "a=tokenA;b=tokenB"
+	os.environ["CLIENT_KEYS"] = "lucos_loganne:production=tokenA;lucos_loganne:development=tokenB"
 	assert is_authorised({"Authorization": "Bearer tokenA"}) is True
 
 
 def test_multiple_keys_second_matches():
-	os.environ["CLIENT_KEYS"] = "a=tokenA;b=tokenB"
+	os.environ["CLIENT_KEYS"] = "lucos_loganne:production=tokenA;lucos_loganne:development=tokenB"
 	assert is_authorised({"Authorization": "Bearer tokenB"}) is True
 
 
 def test_multiple_keys_none_match():
-	os.environ["CLIENT_KEYS"] = "a=tokenA;b=tokenB"
+	os.environ["CLIENT_KEYS"] = "lucos_loganne:production=tokenA;lucos_loganne:development=tokenB"
 	assert is_authorised({"Authorization": "Bearer tokenC"}) is False
+
+
+@pytest.mark.parametrize("system", ["lucos_arachne", "lucos_photos", "lucos_media_metadata_manager", "lucos_loganne_other"])
+def test_other_systems_keys_rejected(system):
+	os.environ["CLIENT_KEYS"] = f"lucos_loganne:production=loganne;{system}:production=othertoken"
+	assert is_authorised({"Authorization": "Bearer othertoken"}) is False

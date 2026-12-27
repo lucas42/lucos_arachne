@@ -173,7 +173,7 @@ def reset_failure_counter():
 @pytest.fixture(autouse=True)
 def set_client_keys():
     """Set CLIENT_KEYS for each webhook test so is_authorised() doesn't fail-closed."""
-    os.environ["CLIENT_KEYS"] = "test_svc=testtoken"
+    os.environ["CLIENT_KEYS"] = "lucos_loganne:production=testtoken;lucos_photos:production=photostoken"
     yield
     os.environ.pop("CLIENT_KEYS", None)
 
@@ -392,6 +392,65 @@ def test_event_with_no_url_is_still_accepted():
     # albumDeleted events carry no url (lucas42/lucos_arachne#1014)
     status, _ = _make_request({"type": "albumDeleted", "source": "lucos_eolas"})
     assert status == 202
+
+
+# ---------------------------------------------------------------------------
+# URLs must be on the source's own origin
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("event_type,field", [
+    ("albumDeleted", "url"),
+    ("itemMerged", "sourceUri"),
+    ("itemMerged", "targetUri"),
+])
+@pytest.mark.parametrize("other_url", [
+    "https://contacts.l42.eu/people/1",
+    "https://example.com/metadata/1",
+    "http://eolas.l42.eu/metadata/1",
+    "https://eolas.l42.eu.example.com/metadata/1",
+    "https://eolas.l42.eu@example.com/metadata/1",
+    "https://eolas.l42.eu:8443/metadata/1",
+    "https://[eolas.l42.eu/metadata/1",
+    "http://localhost:8000/metadata/1",
+])
+def test_url_on_another_origin_returns_400(event_type, field, other_url, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    event = {"type": event_type, "source": "lucos_eolas"}
+    for name in ("url", "sourceUri", "targetUri"):
+        event[name] = "https://eolas.l42.eu/metadata/1"
+    event[field] = other_url
+    status, _ = _make_request(event)
+    assert status == 400
+    for mock in (_fetch_url_mock, _replace_item_mock, _delete_item_mock, _merge_items_mock, _delete_doc_mock):
+        mock.assert_not_called()
+
+
+@pytest.mark.parametrize("source,url", [
+    ("lucos_eolas", "https://eolas.l42.eu/metadata/language/en/"),
+    ("lucos_contacts", "https://contacts.l42.eu/people/1"),
+    ("lucos_media_metadata_api", "https://media-metadata.l42.eu/tracks/1"),
+])
+def test_url_on_source_origin_is_accepted(source, url):
+    status, _ = _make_request({"type": "itemDeleted", "source": source, "url": url})
+    assert status == 202
+
+
+@pytest.mark.parametrize("source", ["lucos_configy", None, ["lucos_eolas"]])
+def test_url_from_unknown_source_returns_400(source):
+    status, _ = _make_request({"type": "itemDeleted", "source": source, "url": "https://eolas.l42.eu/metadata/1"})
+    assert status == 400
+
+
+def test_localhost_is_accepted_in_development(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    status, _ = _make_request({"type": "itemDeleted", "source": "lucos_eolas", "url": "http://localhost:8000/metadata/1"})
+    assert status == 202
+
+
+def test_another_systems_valid_key_returns_401():
+    status, _ = _make_request({"type": "itemDeleted", "source": "lucos_eolas"}, auth="Bearer photostoken")
+    assert status == 401
 
 
 # ---------------------------------------------------------------------------
