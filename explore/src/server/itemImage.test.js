@@ -22,6 +22,9 @@ function setup({ types = [], work = [], mbids = [MBID], places = [], links = {},
 			if (query.includes('SELECT ?track ?maker')) return work;
 			if (query.includes('SELECT DISTINCT ?mbid')) return mbids.map(m => ({ mbid: u(m) }));
 			if (query.includes('eolas:containedIn ?place')) return places;
+			if (query.includes('SELECT ?typeName')) {
+				return places.filter(p => query.includes(`<type:${p.place.value}>`)).map(p => ({ typeName: u(p.typeName) }));
+			}
 			throw new Error(`Unexpected query ${query}`);
 		},
 		rawSparql: async query => Object.entries(links)
@@ -45,7 +48,7 @@ const trackRow = (track, maker, mbid) => ({
 	track: u(track), maker: u(maker), name: u('Steeleye Span'), ...(mbid ? { mbid: u(mbid) } : {}),
 });
 const placeRow = (place, name, type, higher) => ({
-	place: u(place), name: u(name), typeName: u(type), ...(higher ? { higher: u(higher) } : {}),
+	place: u(place), name: u(name), type: u(`type:${place}`), typeName: type, ...(higher ? { higher: u(higher) } : {}),
 });
 const places = [placeRow(COUNTRY, 'England', 'Country'), placeRow(COUNTY, 'Lancashire', 'County', COUNTRY)];
 
