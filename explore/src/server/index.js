@@ -44,7 +44,7 @@ app.get('/_info', catchErrors(async (req, res) => {
 		system: 'lucos_arachne',
 		checks: {
 			search: searchResult.check,
-			ingestor: ingestorResult,
+			'item-ingestion': ingestorResult,
 			triplestore: triplestoreResult,
 			'sparql-latency': sparqlLatencyResult.check,
 		},
