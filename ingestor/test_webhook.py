@@ -25,6 +25,7 @@ _delete_doc_mock = MagicMock()
 _update_person_docs_mock = MagicMock()
 
 _live_systems = {
+    "lucos_media_metadata_api": "https://media-api.l42.eu/v2/export",
     "lucos_eolas": "https://eolas.l42.eu/metadata/all/data/",
     "lucos_contacts": "https://contacts.l42.eu/people/all",
 }
@@ -451,6 +452,26 @@ def test_localhost_is_accepted_in_development(monkeypatch):
 def test_another_systems_valid_key_returns_401():
     status, _ = _make_request({"type": "itemDeleted", "source": "lucos_eolas"}, auth="Bearer photostoken")
     assert status == 401
+
+
+# ---------------------------------------------------------------------------
+# albumDeleted has no url, only album.uri
+# ---------------------------------------------------------------------------
+
+
+def test_album_deleted_without_url_deletes_album_uri():
+    uri = "https://media-metadata.l42.eu/albums/1"
+    status, _ = _make_request({"type": "albumDeleted", "source": "lucos_media_metadata_api", "album": {"id": 1, "uri": uri}})
+    assert status == 202
+    assert _delete_item_mock.call_args.args[0] == uri
+    _delete_doc_mock.assert_called_once_with("lucos_media_metadata_api", uri)
+
+
+@pytest.mark.parametrize("uri", ["https://example.com/albums/1", "https://media-metadata.l42.eu/albums/1> }"])
+def test_album_uri_is_checked_like_url(uri):
+    status, _ = _make_request({"type": "albumDeleted", "source": "lucos_media_metadata_api", "album": {"uri": uri}})
+    assert status == 400
+    _delete_item_mock.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
