@@ -1612,3 +1612,15 @@ def test_get_searchindex_ids_matches_update_searchindex_without_upserting():
 
 def test_get_searchindex_ids_empty_for_non_lucos_system():
     assert searchindex.get_searchindex_ids("other_system", _ID_TEST_TTL, "text/turtle") == (set(), set())
+
+
+def test_person_closures_leave_out_values_which_are_not_safe_iris():
+    hostile = "https://example.com/x> } SERVICE <https://example.com/> {"
+    good = "https://eolas.l42.eu/metadata/person/1/"
+    session = _make_session_for_closures(
+        persons=[good, hostile],
+        same_as_pairs=[(hostile, good), ("https://example.com/artist", hostile)],
+        pref_id_pairs=[],
+        contacts_subjects=[],
+    )
+    assert compute_person_closures(session, "https://contacts.l42.eu/people/all") == [(good, [], False, None)]

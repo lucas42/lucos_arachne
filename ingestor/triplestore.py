@@ -1,8 +1,9 @@
 import hashlib
-import os, re, sys
+import os, sys
 import requests
 from rdflib import BNode, Graph, Literal, URIRef
 from skolemise import skolemise_graph
+from iris import UNSAFE_IRI_PATTERN, binding_iri
 
 KEY_LUCOS_ARACHNE = os.environ.get("KEY_LUCOS_ARACHNE")
 
@@ -159,7 +160,27 @@ def _sparql_pairs(prop):
 		data={"query": f"SELECT DISTINCT ?s ?o WHERE {{ GRAPH ?g {{ ?s <{prop}> ?o }} FILTER(?g != <{INFERRED_GRAPH}>) }}"},
 	)
 	resp.raise_for_status()
-	return {(b["s"]["value"], b["o"]["value"]) for b in resp.json()["results"]["bindings"]}
+	return _pairs_from(resp.json()["results"]["bindings"])
+
+def _pairs_from(bindings):
+	"""(subject, object) pairs from SPARQL results, leaving out literals and unsafe IRIs.
+
+	Blank nodes are kept, marked "_:", so closures can pass through them.
+	"""
+	pairs = set()
+	for b in bindings:
+		s, o = ("_:" + t["value"] if t["type"] == "bnode" else binding_iri(t) for t in (b["s"], b["o"]))
+		if s is not None and o is not None:
+			pairs.add((s, o))
+	return pairs
+
+def _iris(bindings, name):
+	return [iri for iri in (binding_iri(b[name]) for b in bindings) if iri is not None]
+
+def _add_inferred(lines, s, p, o):
+	# A blank node's label means nothing outside the query which returned it
+	if not (s.startswith("_:") or o.startswith("_:")):
+		lines.append(f"<{s}> <{p}> <{o}> .")
 
 def compute_inferences():
 	"""
@@ -177,7 +198,7 @@ def compute_inferences():
 		data={"query": f"SELECT DISTINCT ?p WHERE {{ GRAPH ?g {{ ?p a <{OWL_TRANSITIVE}> }} }}"},
 	)
 	resp.raise_for_status()
-	transitive_props = [b["p"]["value"] for b in resp.json()["results"]["bindings"]]
+	transitive_props = _iris(resp.json()["results"]["bindings"], "p")
 
 	if transitive_props:
 		print(f"Transitive properties ({len(transitive_props)}): {', '.join('<' + p + '>' for p in transitive_props)}")
@@ -205,7 +226,7 @@ def compute_inferences():
 
 			print(f"  <{prop}>: {len(direct_pairs)} direct → {len(inferred_for_prop)} inferred")
 			for s, o in inferred_for_prop:
-				inferred_lines.append(f"<{s}> <{prop}> <{o}> .")
+				_add_inferred(inferred_lines, s, prop, o)
 	else:
 		print("No owl:TransitiveProperty properties found")
 
@@ -221,7 +242,9 @@ def compute_inferences():
 	seen = set()
 	inverse_pairs = []
 	for b in resp.json()["results"]["bindings"]:
-		p1, p2 = b["p1"]["value"], b["p2"]["value"]
+		p1, p2 = binding_iri(b["p1"]), binding_iri(b["p2"])
+		if p1 is None or p2 is None:
+			continue
 		canonical = tuple(sorted([p1, p2]))
 		if canonical not in seen:
 			seen.add(canonical)
@@ -240,7 +263,7 @@ def compute_inferences():
 				inferred_for_dir = [(o, s) for s, o in src_pairs if (o, s) not in dst_pairs]
 				print(f"  <{src_prop}> → <{dst_prop}>: {len(src_pairs)} direct → {len(inferred_for_dir)} inferred inverses")
 				for s, o in inferred_for_dir:
-					inferred_lines.append(f"<{s}> <{dst_prop}> <{o}> .")
+					_add_inferred(inferred_lines, s, dst_prop, o)
 	else:
 		print("No owl:inverseOf pairs found")
 
@@ -251,7 +274,7 @@ def compute_inferences():
 		data={"query": f"SELECT DISTINCT ?p WHERE {{ GRAPH ?g {{ ?p a <{OWL_SYMMETRIC}> }} }}"},
 	)
 	resp.raise_for_status()
-	symmetric_props = [b["p"]["value"] for b in resp.json()["results"]["bindings"]]
+	symmetric_props = _iris(resp.json()["results"]["bindings"], "p")
 
 	# owl:sameAs is symmetric by the OWL 2 RDF-Based Semantics spec; the cached
 	# W3C ontology file only declares it as rdf:Property, not owl:SymmetricProperty,
@@ -276,11 +299,11 @@ def compute_inferences():
 			)},
 		)
 		resp.raise_for_status()
-		direct_pairs = {(b["s"]["value"], b["o"]["value"]) for b in resp.json()["results"]["bindings"]}
+		direct_pairs = _pairs_from(resp.json()["results"]["bindings"])
 		inferred_for_prop = [(o, s) for s, o in direct_pairs if (o, s) not in direct_pairs]
 		print(f"  <{prop}>: {len(direct_pairs)} direct → {len(inferred_for_prop)} inferred reverse(s)")
 		for s, o in inferred_for_prop:
-			inferred_lines.append(f"<{s}> <{prop}> <{o}> .")
+			_add_inferred(inferred_lines, s, prop, o)
 
 	# ── Write inferred graph ─────────────────────────────────────────────────
 	inferred_lines.sort()  # Deterministic ordering for stable hashing
@@ -334,10 +357,6 @@ def execute_sparql_update(sparql_update: str):
 	resp.raise_for_status()
 
 
-# Characters which could close an <IRI> early, the same set the webhook refuses in its URI fields
-_UNSAFE_IRI_PATTERN = re.compile(r'[\s<>"{}|^`\\\x00-\x1f\x7f-\x9f]')
-
-
 class UnsafeIRIError(ValueError):
 	pass
 
@@ -347,7 +366,7 @@ def check_iris(graph: Graph):
 	for triple in graph:
 		for term in triple:
 			iri = term.datatype if isinstance(term, Literal) else term
-			if isinstance(iri, URIRef) and _UNSAFE_IRI_PATTERN.search(iri):
+			if isinstance(iri, URIRef) and UNSAFE_IRI_PATTERN.search(iri):
 				raise UnsafeIRIError(f"Unsafe IRI {str(iri)!r}")
 
 
