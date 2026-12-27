@@ -8,47 +8,7 @@ import pytest
 # same __dict__ as fetch_url.__globals__, regardless of what other test files
 # do to sys.modules["authorised_fetch"] during collection.
 import authorised_fetch as _af_module
-from authorised_fetch import _is_trusted_host, fetch_url
-
-
-# ---------------------------------------------------------------------------
-# _is_trusted_host
-# ---------------------------------------------------------------------------
-
-class TestIsTrustedHost:
-    def test_lucos_production_domain(self):
-        assert _is_trusted_host("https://eolas.l42.eu/metadata/all") is True
-
-    def test_other_l42_subdomain(self):
-        assert _is_trusted_host("https://contacts.l42.eu/people/all") is True
-
-    def test_localhost(self):
-        assert _is_trusted_host("http://localhost/path") is True
-
-    def test_localhost_with_port(self):
-        assert _is_trusted_host("http://localhost:8032/path") is True
-
-    def test_loopback_ip(self):
-        assert _is_trusted_host("http://127.0.0.1:8032/path") is True
-
-    def test_docker_internal(self):
-        assert _is_trusted_host("http://host.docker.internal:8032/path") is True
-
-    def test_external_loc_gov(self):
-        assert _is_trusted_host("http://id.loc.gov/vocabulary/iso639-5/cau") is False
-
-    def test_external_schema_org(self):
-        assert _is_trusted_host("https://schema.org/MusicAlbum") is False
-
-    def test_external_wikidata(self):
-        assert _is_trusted_host("https://www.wikidata.org/wiki/Q42") is False
-
-    def test_subdomain_of_l42_lookalike(self):
-        """Hostname that doesn't end in .l42.eu should not be trusted."""
-        assert _is_trusted_host("https://notl42.eu/path") is False
-
-    def test_empty_string(self):
-        assert _is_trusted_host("") is False
+from authorised_fetch import fetch_url
 
 
 # ---------------------------------------------------------------------------
@@ -75,86 +35,91 @@ def set_key_env(monkeypatch):
     monkeypatch.setenv("SYSTEM", "lucos_arachne")
 
 
+def _fetch(system, url, *responses):
+    """Run fetch_url against mocked responses, returning the calls it made."""
+    with patch.object(_af_module, "session") as mock_session:
+        mock_session.get.side_effect = list(responses)
+        fetch_url(system, url)
+    return mock_session.get.call_args_list
+
+
+def _redirect(to, from_url="https://eolas.l42.eu/metadata/1"):
+    resp = _mock_response(is_redirect=True, location=to)
+    resp.url = from_url
+    return resp
+
+
+def _refused(system, url, *responses):
+    """Assert the fetch fails, returning the URLs which were requested."""
+    with patch.object(_af_module, "session") as mock_session:
+        mock_session.get.side_effect = list(responses)
+        with pytest.raises(ValueError):
+            fetch_url(system, url)
+    return [call.args[0] for call in mock_session.get.call_args_list]
+
+
 class TestFetchUrlAuthHeader:
 
-    def test_auth_sent_to_trusted_lucos_host(self):
-        """Bearer token MUST be sent when fetching from a lucos production endpoint."""
-        mock_resp = _mock_response()
-        with patch.object(_af_module, "session") as mock_session:
-            mock_session.get.return_value = mock_resp
-            fetch_url("lucos_eolas", "https://eolas.l42.eu/metadata/1")
-        args, kwargs = mock_session.get.call_args
-        assert kwargs["headers"].get("Authorization") == "Bearer test-secret-key"
+    def test_auth_sent_to_allowed_origin(self):
+        calls = _fetch("lucos_eolas", "https://eolas.l42.eu/metadata/1", _mock_response())
+        assert calls[0].kwargs["headers"] == {"Authorization": "Bearer test-secret-key"}
+        assert calls[0].kwargs["allow_redirects"] is False
 
-    def test_auth_not_sent_to_external_host(self):
-        """Bearer token MUST NOT be sent when the URL resolves to a non-lucos host."""
-        mock_resp = _mock_response()
-        with patch.object(_af_module, "session") as mock_session:
-            mock_session.get.return_value = mock_resp
-            fetch_url("lucos_eolas", "http://id.loc.gov/vocabulary/iso639-5/cau")
-        args, kwargs = mock_session.get.call_args
-        assert "Authorization" not in kwargs["headers"]
-
-    def test_auth_sent_to_localhost(self):
-        """Bearer token MUST be sent to localhost (dev environment)."""
-        mock_resp = _mock_response()
-        with patch.object(_af_module, "session") as mock_session:
-            mock_session.get.return_value = mock_resp
-            # localhost gets rewritten to host.docker.internal by map_localhost
-            fetch_url("lucos_eolas", "http://localhost:8032/metadata/1")
-        args, kwargs = mock_session.get.call_args
-        assert kwargs["headers"].get("Authorization") == "Bearer test-secret-key"
-
-    def test_no_auth_for_non_lucos_system(self):
-        """No auth header for systems not prefixed lucos_."""
-        mock_resp = _mock_response()
-        with patch.object(_af_module, "session") as mock_session:
-            mock_session.get.return_value = mock_resp
-            fetch_url("external_system", "https://eolas.l42.eu/metadata/1")
-        args, kwargs = mock_session.get.call_args
-        assert "Authorization" not in kwargs["headers"]
+    def test_auth_sent_to_localhost_in_development(self, monkeypatch):
+        monkeypatch.setenv("ENVIRONMENT", "development")
+        # localhost gets rewritten to host.docker.internal by map_localhost
+        calls = _fetch("lucos_eolas", "http://localhost:8032/metadata/1", _mock_response())
+        assert calls[0].args[0] == "http://host.docker.internal:8032/metadata/1"
+        assert calls[0].kwargs["headers"] == {"Authorization": "Bearer test-secret-key"}
 
 
-class TestFetchUrlRedirectAuth:
+class TestFetchUrlOrigins:
 
-    def test_auth_not_forwarded_across_redirect_to_external_host(self):
-        """
-        If a lucos endpoint redirects to an external host, the Bearer token must
-        be dropped for the redirect request — credentials must not cross an origin
-        boundary.
-        """
-        redirect_resp = _mock_response(
-            is_redirect=True,
-            location="http://id.loc.gov/vocabulary/iso639-5/cau",
+    @pytest.mark.parametrize("url", [
+        "https://contacts.l42.eu/people/1",
+        "http://eolas.l42.eu/metadata/1",
+        "http://id.loc.gov/vocabulary/iso639-5/cau",
+        "https://eolas.l42.eu@example.com/",
+        "http://localhost:8032/metadata/1",
+    ])
+    def test_nothing_is_requested_from_another_origin(self, url, monkeypatch):
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        assert _refused("lucos_eolas", url) == []
+
+    def test_unknown_source_is_refused(self):
+        assert _refused("external_system", "https://eolas.l42.eu/metadata/1") == []
+
+    @pytest.mark.parametrize("target", [
+        "http://id.loc.gov/vocabulary/iso639-5/cau",
+        "https://contacts.l42.eu/people/1",
+        "http://eolas.l42.eu/metadata/1",
+        "//example.com/x",
+    ])
+    def test_redirect_off_the_list_is_not_requested(self, target, monkeypatch):
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        start = "https://eolas.l42.eu/metadata/1"
+        assert _refused("lucos_eolas", start, _redirect(target)) == [start]
+
+    def test_second_hop_is_checked(self):
+        requested = _refused(
+            "lucos_eolas", "https://eolas.l42.eu/metadata/1",
+            _redirect("/metadata/2"), _redirect("https://example.com/x"),
         )
-        redirect_resp.url = "https://eolas.l42.eu/metadata/1"
-        final_resp = _mock_response()
+        assert requested == ["https://eolas.l42.eu/metadata/1", "https://eolas.l42.eu/metadata/2"]
 
-        with patch.object(_af_module, "session") as mock_session:
-            mock_session.get.side_effect = [redirect_resp, final_resp]
-            fetch_url("lucos_eolas", "https://eolas.l42.eu/metadata/1")
+    def test_redirect_within_origin_keeps_auth(self):
+        calls = _fetch("lucos_eolas", "https://eolas.l42.eu/metadata/1", _redirect("/metadata/2"), _mock_response())
+        assert calls[1].kwargs["headers"] == {"Authorization": "Bearer test-secret-key"}
 
-        assert mock_session.get.call_count == 2
-        args0, kwargs0 = mock_session.get.call_args_list[0]
-        args1, kwargs1 = mock_session.get.call_args_list[1]
-
-        # First call (to lucos host): has auth
-        assert kwargs0["headers"].get("Authorization") == "Bearer test-secret-key"
-        # Redirect call (to id.loc.gov): no auth
-        assert "Authorization" not in kwargs1["headers"]
-
-    def test_auth_forwarded_across_redirect_within_trusted_hosts(self):
-        """Redirect between two trusted lucos hosts should still carry auth."""
-        redirect_resp = _mock_response(
-            is_redirect=True,
-            location="https://eolas.l42.eu/metadata/canonical/1",
+    def test_media_metadata_redirect_to_media_api(self, monkeypatch):
+        monkeypatch.setenv("KEY_LUCOS_MEDIA_METADATA_API", "media-key")
+        start = "https://media-metadata.l42.eu/tracks/1"
+        calls = _fetch(
+            "lucos_media_metadata_api", start,
+            _redirect("https://media-api.l42.eu/v3/tracks/1", start), _mock_response(),
         )
-        redirect_resp.url = "https://eolas.l42.eu/metadata/1"
-        final_resp = _mock_response()
+        assert calls[1].args[0] == "https://media-api.l42.eu/v3/tracks/1"
+        assert calls[1].kwargs["headers"] == {"Authorization": "Bearer media-key"}
 
-        with patch.object(_af_module, "session") as mock_session:
-            mock_session.get.side_effect = [redirect_resp, final_resp]
-            fetch_url("lucos_eolas", "https://eolas.l42.eu/metadata/1")
-
-        args1, kwargs1 = mock_session.get.call_args_list[1]
-        assert kwargs1["headers"].get("Authorization") == "Bearer test-secret-key"
+    def test_redirect_loop_is_given_up_on(self):
+        assert len(_refused("lucos_eolas", "https://eolas.l42.eu/metadata/1", *[_redirect("/metadata/1")] * 10)) == 6
