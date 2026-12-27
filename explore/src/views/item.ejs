@@ -27,6 +27,25 @@
 					}
 					%>
 				</div>
+				<% if (image) {
+					const related = image.related;
+					const alt = related ? `Image of ${related.name}` : `${image.isPerson ? 'Photo' : 'Image'} of ${prefLabel}`;
+					const credit = image.credit;
+					%>
+					<figure class="item-image"<% if (image.width && image.height) { %> style="--width: <%= Math.round(Math.min(image.width, 240, 320 * image.width / image.height)) %>px; --ratio: <%= image.width / image.height %>"<% } %>>
+						<img src="<%= image.url %>" alt="<%= alt %>" referrerpolicy="no-referrer"<% if (image.width && image.height) { %> width="<%= image.width %>" height="<%= image.height %>"<% } %> />
+						<% if (related || credit) { %>
+							<figcaption>
+								<% if (related) { %>
+									<div>Image of the <%= related.relation %>: <a href="/explore/item?uri=<%= encodeURIComponent(related.uri) %>"><%= related.name %></a></div>
+								<% } %>
+								<% if (credit) { %>
+									<div class="item-image-credit">Photo: <% if (credit.author) { %><%= credit.author %>, <% } %><% if (credit.licenceUrl) { %><a href="<%= credit.licenceUrl %>"><%= credit.licence %></a><% } else { %><%= credit.licence %><% } %>, via <% if (credit.sourcePage) { %><a href="<%= credit.sourcePage %>">Wikimedia Commons</a><% } else { %>Wikimedia Commons<% } %></div>
+								<% } %>
+							</figcaption>
+						<% } %>
+					</figure>
+				<% } %>
 				<h3 class="predicate-label">Type</h3>
 				<ul>
 					<%

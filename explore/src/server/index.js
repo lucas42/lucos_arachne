@@ -7,6 +7,8 @@ import { formatYearRange } from './formatYearRange.js';
 import { sortContainedIn } from './sortContainedIn.js';
 import { validateIri } from './validateIri.js';
 import { sparqlProxy } from './sparqlProxy.js';
+import { createImageChooser } from './itemImage.js';
+import { createWikimediaLookup } from './wikimedia.js';
 import { findPrimaryUri, shouldRedirectToPrimary, filterClosurePredicates, buildClosureLinks } from './sameAsHelpers.js';
 
 const app = express();
@@ -267,9 +269,9 @@ const HIGH_FAN_OUT_THRESHOLD = 50;
 const SKOLEM_PREFIX = 'urn:lucos:skolem:';
 
 // Shared SPARQL fetch helper for the item page.
-async function sparqlFetch(query) {
+async function sparqlFetch(query, endpoint = "http://triplestore:3030/arachne/") {
 	const requestBody = new URLSearchParams({ query });
-	const response = await fetch("http://triplestore:3030/arachne/", {
+	const response = await fetch(endpoint, {
 		method: 'POST',
 		headers: {
 			"authorization": `basic ${Buffer.from(`lucos_arachne:${process.env.KEY_LUCOS_ARACHNE}`).toString('base64')}`,
@@ -285,6 +287,12 @@ async function sparqlFetch(query) {
 	const data = await response.json();
 	return data.results.bindings;
 }
+
+const chooseImage = createImageChooser({
+	sparql: query => sparqlFetch(query),
+	rawSparql: query => sparqlFetch(query, "http://triplestore:3030/raw_arachne/sparql"),
+	wikimedia: createWikimediaLookup(),
+});
 
 // Expand any predicate values that are urn:lucos:skolem: URIs (i.e. blank nodes
 // assigned a Skolem URI at ingest time) into inline property data.  For each
@@ -413,6 +421,7 @@ app.get('/item', catchErrors(async (req, res) => {
 	// Fetch the primary URI's prefLabel separately so we always use the canonical
 	// label as the page title even when merging data from multiple closure members.
 	const primaryPrefLabelPromise = getPrimaryPrefLabel(primaryUri);
+	const imagePromise = chooseImage(primaryUri, closureUris);
 
 	// Phase A: per-predicate object counts and labels (one cheap GROUP BY query).
 	const phaseABindings = await sparqlFetch(`
@@ -569,6 +578,7 @@ app.get('/item', catchErrors(async (req, res) => {
 		wikipediaLink,
 		category,
 		closureLinks,
+		image: await imagePromise,
 	});
 }));
 
