@@ -1,9 +1,9 @@
 #! /usr/local/bin/python3
 import json, re, sys, os, time, traceback, threading
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urlparse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from authorised_fetch import fetch_url
+from origins import is_webhook_origin
 from triplestore import live_systems, replace_item_in_triplestore, delete_item_in_triplestore, merge_items_in_triplestore, session as triplestore_session
 from searchindex import update_searchindex, delete_doc_in_searchindex, update_person_docs_in_searchindex
 
@@ -28,25 +28,6 @@ _URI_PATTERN = re.compile(r'https?://[^\s<>"{}|^`\\\x00-\x1f\x7f-\x9f]+', re.IGN
 
 def _is_valid_uri(value):
 	return isinstance(value, str) and _URI_PATTERN.fullmatch(value) is not None
-
-
-# Where each webhook source's URLs live.  Not the same as live_systems, which lists bulk export URLs.
-_SOURCE_ORIGINS = {
-	"lucos_eolas": "https://eolas.l42.eu",
-	"lucos_contacts": "https://contacts.l42.eu",
-	"lucos_media_metadata_api": "https://media-metadata.l42.eu",
-}
-
-
-def _is_source_origin(source, url):
-	try:
-		parsed = urlparse(url)
-	except ValueError:
-		return False
-	netloc = parsed.netloc.lower()
-	if os.environ.get("ENVIRONMENT") == "development" and parsed.scheme == "http" and re.fullmatch(r"localhost:[0-9]+", netloc):
-		return True
-	return isinstance(source, str) and _SOURCE_ORIGINS.get(source) == f"{parsed.scheme}://{netloc}"
 
 
 def _increment_failure():
@@ -190,7 +171,7 @@ class WebhookHandler(BaseHTTPRequestHandler):
 				print(f"Rejecting {event_type} webhook with invalid {field}: {event[field]!r}")
 				self.send_error(400, f"Invalid {field}")
 				return
-			if field in event and not _is_source_origin(event.get("source"), event[field]):
+			if field in event and not is_webhook_origin(event.get("source"), event[field]):
 				print(f"Rejecting {event_type} webhook from {event.get('source')!r}: unexpected origin for {field}: {event[field]!r}")
 				self.send_error(400, f"Unexpected origin for {field}")
 				return
