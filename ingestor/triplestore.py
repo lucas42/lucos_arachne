@@ -1,7 +1,7 @@
 import hashlib
-import os, sys
+import os, re, sys
 import requests
-from rdflib import BNode, Graph
+from rdflib import BNode, Graph, Literal, URIRef
 from skolemise import skolemise_graph
 
 KEY_LUCOS_ARACHNE = os.environ.get("KEY_LUCOS_ARACHNE")
@@ -334,6 +334,29 @@ def execute_sparql_update(sparql_update: str):
 	resp.raise_for_status()
 
 
+# Characters which could close an <IRI> early, the same set the webhook refuses in its URI fields
+_UNSAFE_IRI_PATTERN = re.compile(r'[\s<>"{}|^`\\\x00-\x1f\x7f-\x9f]')
+
+
+class UnsafeIRIError(ValueError):
+	pass
+
+
+def check_iris(graph: Graph):
+	"""Raise UnsafeIRIError if any IRI in the graph, including a literal's datatype, isn't safe to write into SPARQL."""
+	for triple in graph:
+		for term in triple:
+			iri = term.datatype if isinstance(term, Literal) else term
+			if isinstance(iri, URIRef) and _UNSAFE_IRI_PATTERN.search(iri):
+				raise UnsafeIRIError(f"Unsafe IRI {str(iri)!r}")
+
+
+def serialise_for_update(graph: Graph) -> str:
+	"""Serialise a graph to N-Triples for use in a SPARQL Update.  rdflib doesn't check datatype IRIs itself."""
+	check_iris(graph)
+	return graph.serialize(format="nt")
+
+
 def diff_graph_in_triplestore(graph_uri: str, new_content: str, content_type: str) -> str | None:
 	"""
 	Compute a SPARQL Update fragment to bring the named graph at *graph_uri* from
@@ -353,12 +376,16 @@ def diff_graph_in_triplestore(graph_uri: str, new_content: str, content_type: st
 	returns a ``DELETE WHERE { … } ; INSERT DATA { … }`` fragment that purges the
 	blank nodes and replaces them with the Skolemised content in a single atomic
 	transaction.
+
+	Raises UnsafeIRIError if *new_content* contains an unsafe IRI.  If the stored
+	graph can't be read or contains one, the fragment replaces the whole graph.
 	"""
 	# 1 + 2. Parse incoming content and Skolemise
 	rdflib_format = _content_type_to_rdflib_format(content_type)
 	new_graph = Graph()
 	new_graph.parse(data=new_content, format=rdflib_format)
 	new_graph = skolemise_graph(new_graph)
+	check_iris(new_graph)
 
 	# 3. Fetch current graph from the triplestore
 	construct_resp = session.post(
@@ -370,8 +397,14 @@ def diff_graph_in_triplestore(graph_uri: str, new_content: str, content_type: st
 
 	old_graph = Graph()
 	raw_nt = construct_resp.text.strip()
-	if raw_nt:
-		old_graph.parse(data=raw_nt, format="nt")
+	poisoned = None
+	try:
+		if raw_nt:
+			old_graph.parse(data=raw_nt, format="nt")
+		check_iris(old_graph)
+	except Exception as e:
+		poisoned = e
+		print(f"ERROR: stored graph <{graph_uri}> isn't safe to diff, replacing it: {e}", flush=True)
 
 	# Migration case: if the old graph contains blank nodes, we cannot use
 	# DELETE DATA (SPARQL forbids blank nodes there).  Use DELETE WHERE to wipe
@@ -379,14 +412,15 @@ def diff_graph_in_triplestore(graph_uri: str, new_content: str, content_type: st
 	old_has_bnodes = any(
 		isinstance(s, BNode) or isinstance(o, BNode) for s, _, o in old_graph
 	)
-	if old_has_bnodes:
-		print(
-			f"Graph <{graph_uri}> contains blank nodes — migrating to Skolem URIs "
-			f"({len(old_graph)} triples old → {len(new_graph)} triples new)"
-		)
+	if old_has_bnodes or poisoned:
+		if not poisoned:
+			print(
+				f"Graph <{graph_uri}> contains blank nodes — migrating to Skolem URIs "
+				f"({len(old_graph)} triples old → {len(new_graph)} triples new)"
+			)
 		parts = [f"DELETE WHERE {{ GRAPH <{graph_uri}> {{ ?s ?p ?o }} }}"]
 		if new_graph:
-			new_nt = new_graph.serialize(format="nt")
+			new_nt = serialise_for_update(new_graph)
 			parts.append(f"INSERT DATA {{\n  GRAPH <{graph_uri}> {{\n{new_nt}  }}\n}}")
 		return " ;\n".join(parts)
 
@@ -411,14 +445,14 @@ def diff_graph_in_triplestore(graph_uri: str, new_content: str, content_type: st
 		insert_graph = Graph()
 		for triple in to_insert:
 			insert_graph.add(triple)
-		insert_nt = insert_graph.serialize(format="nt")
+		insert_nt = serialise_for_update(insert_graph)
 		parts.append(f"INSERT DATA {{\n  GRAPH <{graph_uri}> {{\n{insert_nt}  }}\n}}")
 
 	if to_delete:
 		delete_graph = Graph()
 		for triple in to_delete:
 			delete_graph.add(triple)
-		delete_nt = delete_graph.serialize(format="nt")
+		delete_nt = serialise_for_update(delete_graph)
 		parts.append(f"DELETE DATA {{\n  GRAPH <{graph_uri}> {{\n{delete_nt}  }}\n}}")
 
 	return " ;\n".join(parts)

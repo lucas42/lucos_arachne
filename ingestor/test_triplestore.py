@@ -4,6 +4,7 @@ import os
 os.environ.setdefault("KEY_LUCOS_ARACHNE", "test-key")
 
 from unittest.mock import MagicMock, patch, call
+import pytest
 import triplestore
 
 
@@ -719,3 +720,33 @@ def test_compute_inferences_owl_symmetric_and_sameAs_constants_defined():
     """OWL_SYMMETRIC and OWL_SAME_AS constants are defined with the correct URIs."""
     assert triplestore.OWL_SYMMETRIC == "http://www.w3.org/2002/07/owl#SymmetricProperty"
     assert triplestore.OWL_SAME_AS   == "http://www.w3.org/2002/07/owl#sameAs"
+
+
+# ---------------------------------------------------------------------------
+# Unsafe IRIs (#1016): nothing which could close an <IRI> reaches an update
+# ---------------------------------------------------------------------------
+
+# An N-Triples escape for ">", as Fuseki returns it
+_HOSTILE_IRI = r"http://example.com/t\u003E\u0020}};DROP\u0020ALL;#"
+_HOSTILE_TRIPLES = [
+    f'<https://example.com/s> <https://example.com/p> "x"^^<{_HOSTILE_IRI}> .',
+    f'<https://example.com/s> <https://example.com/p> <{_HOSTILE_IRI}> .',
+]
+
+
+@pytest.mark.parametrize("hostile", _HOSTILE_TRIPLES)
+def test_diff_replaces_stored_graph_containing_unsafe_iri(hostile, capsys):
+    fragment, _ = _call_diff(_TTL_A, _to_nt(_TTL_A) + hostile + "\n")
+    assert "DROP ALL" not in fragment and "DROP\\u0020ALL" not in fragment
+    assert fragment.startswith(f"DELETE WHERE {{ GRAPH <{_GRAPH_URI}> {{ ?s ?p ?o }} }} ;\nINSERT DATA")
+    assert "DELETE DATA" not in fragment
+    assert f"ERROR: stored graph <{_GRAPH_URI}>" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("hostile", _HOSTILE_TRIPLES)
+def test_diff_refuses_new_content_containing_unsafe_iri(hostile):
+    """The source fails and nothing is sent, so the stored graph is left alone."""
+    with patch.object(triplestore.session, "post") as mock_post:
+        with pytest.raises(triplestore.UnsafeIRIError):
+            triplestore.diff_graph_in_triplestore(_GRAPH_URI, hostile, "application/n-triples")
+    mock_post.assert_not_called()
