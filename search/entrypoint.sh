@@ -9,11 +9,13 @@ set -e
 TYPESENSE_URL="http://localhost:${PORT}"
 
 # Start Typesense in background
-GLOG_minloglevel=1 /opt/typesense-server --data-dir /data \
-	--api-key="$TYPESENSE_ADMIN_KEY" \
+# Keys go via env, stdin or file descriptors, never command-line arguments, which `ps` shows
+GLOG_minloglevel=1 TYPESENSE_API_KEY="$TYPESENSE_ADMIN_KEY" /opt/typesense-server --data-dir /data \
 	--listen-port="$PORT" \
 	--enable-cors &
 TYPESENSE_PID=$!
+
+auth_header() { printf 'X-TYPESENSE-API-KEY: %s' "$TYPESENSE_ADMIN_KEY"; }
 
 # Wait for the API to be ready
 echo "Waiting for Typesense API..."
@@ -37,7 +39,7 @@ fi
 
 # Fetch existing keys
 EXISTING_KEYS_JSON=$(curl -s "${TYPESENSE_URL}/keys" \
-	-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}")
+	-H @<(auth_header))
 EXISTING_SYSTEMS=$(echo "$EXISTING_KEYS_JSON" | jq -r '.keys[]?.description')
 
 # Reconcile keys
@@ -53,7 +55,7 @@ for SYSTEM_ENV in "${!DESIRED_KEYS[@]}"; do
 		ACTIONS='["*"]'
 	fi
 
-	PAYLOAD_JSON=$(jq -n --arg key "$KEY" --arg system_env "$SYSTEM_ENV" --argjson actions "$ACTIONS" '{value: $key, actions: $actions, collections: ["*"], description: $system_env}')
+	PAYLOAD_JSON=$(KEY="$KEY" jq -n --arg system_env "$SYSTEM_ENV" --argjson actions "$ACTIONS" '{value: env.KEY, actions: $actions, collections: ["*"], description: $system_env}')
 	if echo "$EXISTING_SYSTEMS" | grep -q "^${SYSTEM_ENV}$"; then
 		CURRENT_ACTIONS=$(echo "$EXISTING_KEYS_JSON" | jq -c ".keys[] | select(.description==\"$SYSTEM_ENV\") | .actions")
 		CURRENT_KEY_PREFIX=$(echo "$EXISTING_KEYS_JSON" | jq -c ".keys[] | select(.description==\"$SYSTEM_ENV\") | .value_prefix" -r )
@@ -61,20 +63,20 @@ for SYSTEM_ENV in "${!DESIRED_KEYS[@]}"; do
 			echo "Updating key for $SYSTEM_ENV with actions $ACTIONS"
 			KEY_ID=$(echo "$EXISTING_KEYS_JSON" | jq -r ".keys[] | select(.description==\"$SYSTEM_ENV\") | .id")
 			curl -X DELETE "${TYPESENSE_URL}/keys/${KEY_ID}" \
-				-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" --silent --show-error --fail > /dev/null
-			curl "${TYPESENSE_URL}/keys" \
-				-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+				-H @<(auth_header) --silent --show-error --fail > /dev/null
+			printf '%s' "$PAYLOAD_JSON" | curl "${TYPESENSE_URL}/keys" \
+				-H @<(auth_header) \
 				-H "Content-Type: application/json" \
-				-d "$PAYLOAD_JSON" --silent --show-error --fail > /dev/null
+				-d @- --silent --show-error --fail > /dev/null
 		else
 			echo "Key for $SYSTEM_ENV already present with correct actions"
 		fi
 	else
 		echo "Creating key for $SYSTEM_ENV with actions $ACTIONS"
-		curl "${TYPESENSE_URL}/keys" \
-			-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+		printf '%s' "$PAYLOAD_JSON" | curl "${TYPESENSE_URL}/keys" \
+			-H @<(auth_header) \
 			-H "Content-Type: application/json" \
-			-d "$PAYLOAD_JSON" --silent --show-error --fail > /dev/null
+			-d @- --silent --show-error --fail > /dev/null
 	fi
 done
 
@@ -84,12 +86,12 @@ for EXISTING_SYSTEM in $EXISTING_SYSTEMS; do
 		KEY_ID=$(echo "$EXISTING_KEYS_JSON" | jq -r ".keys[] | select(.description==\"$EXISTING_SYSTEM\") | .id")
 		echo "Revoking stale key ($EXISTING_SYSTEM)"
 		curl -X DELETE "${TYPESENSE_URL}/keys/${KEY_ID}" \
-			-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" --silent --show-error --fail > /dev/null
+			-H @<(auth_header) --silent --show-error --fail > /dev/null
 	fi
 done
 
 # Check if collection already exists
-ITEMS_COLLECTION_JSON=$(curl -s -H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+ITEMS_COLLECTION_JSON=$(curl -s -H @<(auth_header) \
 	"${TYPESENSE_URL}/collections/items")
 if echo "$ITEMS_COLLECTION_JSON" | grep -q '"name":"items"'; then
 	echo "Collection 'items' already exists. Checking for missing optional fields..."
@@ -100,7 +102,7 @@ if echo "$ITEMS_COLLECTION_JSON" | grep -q '"name":"items"'; then
 		else
 			echo "  Adding missing field '${FIELD_NAME}'..."
 			curl -X PATCH "${TYPESENSE_URL}/collections/items" \
-				-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+				-H @<(auth_header) \
 				-H "Content-Type: application/json" \
 				-d "{\"fields\": [{\"name\": \"${FIELD_NAME}\", \"type\": \"string\", \"optional\": true}]}" \
 				--silent --show-error --fail-with-body
@@ -113,7 +115,7 @@ if echo "$ITEMS_COLLECTION_JSON" | grep -q '"name":"items"'; then
 	else
 		echo "  Adding missing field 'secondary_uris'..."
 		curl -X PATCH "${TYPESENSE_URL}/collections/items" \
-			-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+			-H @<(auth_header) \
 			-H "Content-Type: application/json" \
 			-d '{"fields": [{"name": "secondary_uris", "type": "string[]", "optional": true}]}' \
 			--silent --show-error --fail-with-body
@@ -124,7 +126,7 @@ if echo "$ITEMS_COLLECTION_JSON" | grep -q '"name":"items"'; then
 	else
 		echo "  Adding missing field 'is_contact'..."
 		curl -X PATCH "${TYPESENSE_URL}/collections/items" \
-			-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+			-H @<(auth_header) \
 			-H "Content-Type: application/json" \
 			-d '{"fields": [{"name": "is_contact", "type": "bool", "optional": true}]}' \
 			--silent --show-error --fail-with-body
@@ -136,7 +138,7 @@ if echo "$ITEMS_COLLECTION_JSON" | grep -q '"name":"items"'; then
 	else
 		echo "  Adding missing field 'types'..."
 		curl -X PATCH "${TYPESENSE_URL}/collections/items" \
-			-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+			-H @<(auth_header) \
 			-H "Content-Type: application/json" \
 			-d '{"fields": [{"name": "types", "type": "string[]", "facet": true, "optional": true}]}' \
 			--silent --show-error --fail-with-body
@@ -148,7 +150,7 @@ if echo "$ITEMS_COLLECTION_JSON" | grep -q '"name":"items"'; then
 	else
 		echo "  Adding missing field 'origin'..."
 		curl -X PATCH "${TYPESENSE_URL}/collections/items" \
-			-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+			-H @<(auth_header) \
 			-H "Content-Type: application/json" \
 			-d '{"fields": [{"name": "origin", "type": "string", "facet": true, "optional": true}]}' \
 			--silent --show-error --fail-with-body
@@ -160,7 +162,7 @@ if echo "$ITEMS_COLLECTION_JSON" | grep -q '"name":"items"'; then
 	else
 		echo "  Adding missing field 'contact_uri'..."
 		curl -X PATCH "${TYPESENSE_URL}/collections/items" \
-			-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+			-H @<(auth_header) \
 			-H "Content-Type: application/json" \
 			-d '{"fields": [{"name": "contact_uri", "type": "string", "optional": true}]}' \
 			--silent --show-error --fail-with-body
@@ -169,7 +171,7 @@ if echo "$ITEMS_COLLECTION_JSON" | grep -q '"name":"items"'; then
 else
 	echo "Creating 'items' collection..."
 	curl -X POST "${TYPESENSE_URL}/collections" \
-		-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+		-H @<(auth_header) \
 		-H "Content-Type: application/json" \
 		-d '{
 			"name": "items",
@@ -195,13 +197,13 @@ else
 fi
 
 # Check if tracks collection already exists
-if curl -s -H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+if curl -s -H @<(auth_header) \
 	"${TYPESENSE_URL}/collections/tracks" | grep -q '"name":"tracks"'; then
 	echo "Collection 'tracks' already exists, skipping schema creation."
 else
 	echo "Creating 'tracks' collection..."
 	curl -X POST "${TYPESENSE_URL}/collections" \
-		-H "X-TYPESENSE-API-KEY: ${TYPESENSE_ADMIN_KEY}" \
+		-H @<(auth_header) \
 		-H "Content-Type: application/json" \
 		-d '{
 			"name": "tracks",
