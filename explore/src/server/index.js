@@ -478,6 +478,7 @@ app.get('/item', catchErrors(async (req, res) => {
 		types,
 		typeEntries,
 		predicates,
+		unlabelled,
 		wikipediaLink,
 	} = processBindings(phaseBBindings);
 
@@ -577,9 +578,10 @@ app.get('/item', catchErrors(async (req, res) => {
 	const closureLinks = buildClosureLinks(primaryUri, closureUris);
 
 	const template = chooseTemplate(typeEntries);
+	if (template === 'track') await expandSkolemInline(unlabelled);
 
 	res.render(template, {
-		track: template === 'track' ? buildTrackPage(predicates, typeEntries) : null,
+		track: template === 'track' ? buildTrackPage(predicates, typeEntries, unlabelled) : null,
 		uri,
 		types,
 		prefLabel,

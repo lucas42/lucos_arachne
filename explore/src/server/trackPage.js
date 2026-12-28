@@ -59,9 +59,10 @@ const musicbrainz = label => ({
 /**
  * @param predicates   as returned by processBindings, with truncated ones marked
  * @param typeEntries  as returned by processBindings
+ * @param unlabelled   as returned by processBindings; only the fields named here are shown
  */
-export function buildTrackPage(predicates, typeEntries) {
-	const other = { ...predicates };
+export function buildTrackPage(predicates, typeEntries, unlabelled = {}) {
+	const other = { ...unlabelled, ...predicates };
 	delete other[`${FOAF}depiction`]; // shown as the image
 
 	// Removes and returns a predicate's values. Any which don't match, and any
@@ -113,6 +114,10 @@ export function buildTrackPage(predicates, typeEntries) {
 			...take(`${DCTERMS}isPartOf`, musicbrainz('Release')),
 		]],
 	]);
+
+	for (const [predicate, { label }] of Object.entries(other)) {
+		if (!label) delete other[predicate]; // nothing to head it with
+	}
 
 	return {
 		artists, albums, years, facts, comments, warnings, lyrics,

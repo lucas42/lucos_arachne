@@ -104,3 +104,35 @@ test('renders lyrics and comments without added whitespace', async () => {
 	assert.match(html, /<p class="prewrap">Nice<\/p>/);
 	assert.match(html, /<p>Content warning: <a href="\/explore\/item\?uri=urn%3Awar">War<\/a><\/p>[^<]*<h2>Lyrics<\/h2>/);
 });
+
+// Raw SPARQL bindings for predicates which have no label
+const unlabelledBindings = values => Object.entries(values).map(([predicate, value]) => ({
+	predicate: { type: 'uri', value: predicate },
+	object: { type: 'literal', value },
+}));
+const UNLABELLED = {
+	[`${MO}duration`]: 'PT230S',
+	'https://schema.org/comment': 'Nice',
+	'https://schema.org/ratingValue': '7',
+	'urn:unnamed': 'hidden',
+};
+
+test('finds duration, rating and comment although the data has no labels for them', () => {
+	const { predicates, unlabelled, typeEntries } = processBindings(unlabelledBindings(UNLABELLED));
+	const page = buildTrackPage(predicates, typeEntries, unlabelled);
+	assert.deepEqual(page.facts, [
+		{ label: 'Duration', values: [literal('3:50')] },
+		{ label: 'Rating', values: [literal('7 out of 10')] },
+	]);
+	assert.deepEqual(page.comments, [literal('Nice')]);
+	assert.deepEqual(page.other, {});
+});
+
+test('keeps unlabelled predicates off a generic item page', async () => {
+	const { predicates, types } = processBindings(unlabelledBindings(UNLABELLED));
+	const html = await ejs.renderFile(
+		fileURLToPath(new URL('../views/item.ejs', import.meta.url)),
+		{ uri: 'urn:1', prefLabel: 'A Thing', types, predicates, category: null, closureLinks: [], wikipediaLink: null, image: null, aithneOrigin: '' },
+	);
+	assert.doesNotMatch(html, /PT230S|Nice|hidden/);
+});
