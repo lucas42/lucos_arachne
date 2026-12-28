@@ -24,7 +24,9 @@ body {
 	border-radius: 5px;
 	margin: 15px 0;
 }
-.module h2 {
+.module > h1,
+.module > h2 {
+	font-size: 1.5em;
 	margin: 0;
 	text-align: center;
 	background-color: var(--category-background, #555);
@@ -225,6 +227,45 @@ nav.pagination a {
 	white-space: pre-wrap;
 	font-family: inherit;
 	list-style: none;
+}
+.track .item-links {
+	flex-wrap: wrap;
+	row-gap: 6px;
+}
+.track {
+	overflow-wrap: anywhere;
+}
+.facts {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 4px 1em;
+}
+.facts dt {
+	font-weight: bold;
+}
+.facts dd {
+	margin: 0;
+}
+@media (max-width: 359px) {
+	.facts {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.facts dd {
+		margin-bottom: 6px;
+	}
+}
+.prewrap {
+	white-space: pre-wrap;
+}
+details {
+	margin-top: 1em;
+}
+summary {
+	cursor: pointer;
+}
+summary:focus-visible {
+	outline: 3px solid #02666d;
+	outline-offset: 2px;
 }
 .module-cta {
 	display: inline-block;

@@ -1,52 +1,9 @@
-<html>
-	<head>
-		<title>LucOs Arachne</title>
-		<meta name="viewport" content="initial-scale=1.0, width=device-width" />
-		<link href="/explore/style.css" rel="stylesheet" />
-		<link href="/explore/categories.css" rel="stylesheet" />
-		<link rel="icon" href="/icon.png" />
-		<link rel="manifest" href="/manifest.json" />
-	</head>
-	<body>
-		<lucos-navbar bg-colour="#02666d" aithne-origin="<%= aithneOrigin %>">Explore Item</lucos-navbar>
-		<a href="/explore">&lt;- Home</a>
-		<div class="module" <% if (category) { %>data-category="<%= category %>"<% } %>>
+<html lang="en">
+<%- include('partials/head') %>	<body>
+<%- include('partials/navigation') %>		<div class="module" <% if (category) { %>data-category="<%= category %>"<% } %>>
 			<h2>Data about "<%= prefLabel %>"</h2>
 			<div class='item-info'>
-				<div class='item-links'>
-					<%
-					for (const link of closureLinks) {
-						%>
-						<a href="<%= link.uri %>" target="_blank"><%= link.label %></a>
-						<%
-					}
-					if (wikipediaLink) {
-						%>
-						<a href="<%= wikipediaLink %>" target="_blank">View on Wikipedia</a>
-						<%
-					}
-					%>
-				</div>
-				<% if (image) {
-					const related = image.related;
-					const alt = related ? `Image of ${related.name}` : `${image.isPerson ? 'Photo' : 'Image'} of ${prefLabel}`;
-					const credit = image.credit;
-					%>
-					<figure class="item-image"<% if (image.width && image.height) { %> style="--width: <%= Math.round(Math.min(image.width, 240, 320 * image.width / image.height)) %>px; --ratio: <%= image.width / image.height %>"<% } %>>
-						<img src="<%= image.url %>" alt="<%= alt %>" referrerpolicy="no-referrer"<% if (image.width && image.height) { %> width="<%= image.width %>" height="<%= image.height %>"<% } %> />
-						<% if (related || credit) { %>
-							<figcaption>
-								<% if (related) { %>
-									<div>Image of the <%= related.relation %>: <a href="/explore/item?uri=<%= encodeURIComponent(related.uri) %>"><%= related.name %></a></div>
-								<% } %>
-								<% if (credit) { %>
-									<div class="item-image-credit">Image: <% if (credit.author) { %><%= credit.author %>, <% } %><% if (credit.licenceUrl) { %><a href="<%= credit.licenceUrl %>"><%= credit.licence %></a><% } else { %><%= credit.licence %><% } %>, via <% if (credit.sourcePage) { %><a href="<%= credit.sourcePage %>">Wikimedia Commons</a><% } else { %>Wikimedia Commons<% } %></div>
-								<% } %>
-							</figcaption>
-						<% } %>
-					</figure>
-				<% } %>
-				<h3 class="predicate-label">Type</h3>
+<%- include('partials/source-links') %><%- include('partials/image') %>				<h3 class="predicate-label">Type</h3>
 				<ul>
 					<%
 					for(var ii = 0; ii < types.length; ii++) {
@@ -56,71 +13,8 @@
 					}
 					%>
 				</ul>
-				<%
-				const MO_LYRICS = 'http://purl.org/ontology/mo/lyrics';
-				for (let key in predicates) {
-					const predicate = predicates[key];
-					const isLyrics = key === MO_LYRICS;
-					%>
-					<h3 class="predicate-label">
-						<%= predicate.label %>
-						<% if (predicate.truncated) { %>
-							<span class="predicate-count">(<%= predicate.count.toLocaleString() %>)</span>
-						<% } %>
-					</h3>
-					<ul>
-						<%
-						for(var ii = 0; ii < predicate.values.length; ii++) {
-							const value = predicate.values[ii];
-							%>
-							<li<% if (isLyrics) { %> class="lyrics-value"<% } %>><%
-								if (value.uri) {
-									%><a href="/explore/item?uri=<%= encodeURIComponent(value.uri) %>"><%= value.label %></a><%
-								} else if (value.inlinePredicates) {
-									%><dl class="inline-node"><%
-									for (const [, sp] of Object.entries(value.inlinePredicates)) {
-										%><dt><%= sp.label %></dt><dd><%
-										for (let si = 0; si < sp.values.length; si++) {
-											const sv = sp.values[si];
-											if (si > 0) { %>, <% }
-											if (sv.uri) {
-												%><a href="/explore/item?uri=<%= encodeURIComponent(sv.uri) %>"><%= sv.label %></a><%
-											} else {
-												%><%= sv.label %><%
-											}
-										}
-										%></dd><%
-									}
-									%></dl><%
-								} else {
-									%><%= value.label %><%
-								}
-								if (value.also && value.also.length > 0) {
-									%> <em>(also: <%
-									for (var ai = 0; ai < value.also.length; ai++) {
-										const alsoVal = value.also[ai];
-										if (ai > 0) { %>, <% }
-										if (alsoVal.uri) {
-											%><a href="/explore/item?uri=<%= encodeURIComponent(alsoVal.uri) %>"><%= alsoVal.label %></a><%
-										} else {
-											%><%= alsoVal.label %><%
-										}
-									}
-									%>)</em><%
-								}
-							%></li>
-							<%
-						}
-						%>
-					</ul>
-					<% if (predicate.truncated) { %>
-						<p class="see-all">
-							<a href="/explore/predicate-objects?uri=<%= encodeURIComponent(uri) %>&predicate=<%= encodeURIComponent(key) %>">See all <%= predicate.count.toLocaleString() %> &rarr;</a>
-						</p>
-					<% } %>
-					<%
-				}
-				%>
+				<% for (const [key, predicate] of Object.entries(predicates)) { %>
+<%- include('partials/predicate', { key, predicate }) %>				<% } %>
 			</div>
 		</div>
 		<script type="text/javascript" src="/explore/client.js"></script>

@@ -4,7 +4,8 @@
 // Accepts an array of SPARQL result row objects (each with predicate, object,
 // predicateLabel?, predicateLabelRdfs?, objectLabel?, objectLabelRdfs? bindings).
 //
-// Returns: { prefLabel, types, predicates, wikipediaLink }
+// Returns: { prefLabel, types, typeEntries, predicates, wikipediaLink }
+// `types` holds type labels; `typeEntries` holds every type as { uri, label|null }.
 
 const SKOS_PREF_LABEL = 'http://www.w3.org/2004/02/skos/core#prefLabel';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
@@ -38,6 +39,7 @@ export function processBindings(bindings) {
 	let prefLabel = null;
 	let wikipediaLink = null;
 	const types = [];
+	const typeEntries = [];
 	const predicates = {};
 
 	// Phase 1: Group all result rows by (predicate URI, object value).
@@ -72,6 +74,7 @@ export function processBindings(bindings) {
 		if (predicate.value === RDF_TYPE) {
 			const typeLabel = bestLabelAcrossRows(rows, 'objectLabel', 'objectLabelRdfs');
 			if (typeLabel) types.push(typeLabel);
+			typeEntries.push({ uri: object.value, label: typeLabel });
 			continue;
 		}
 
@@ -111,7 +114,7 @@ export function processBindings(bindings) {
 		);
 	}
 
-	return { prefLabel, types, predicates, wikipediaLink };
+	return { prefLabel, types, typeEntries, predicates, wikipediaLink };
 }
 
 // Process Phase A count bindings.
