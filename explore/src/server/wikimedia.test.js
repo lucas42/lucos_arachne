@@ -71,3 +71,41 @@ test('reduces HTML to plain text', () => {
 	assert.strictEqual(toPlainText('Unknown author<span style="display: none;">Unknown author</span>'), 'Unknown author');
 	assert.strictEqual(toPlainText('<div style="display:none"><b>a</b><br>b</div>c<br/>d'), 'c d');
 });
+
+// One title whose Wikidata entry has these claims, with every Commons file showable except those listed
+function claimsFetch(claims, unshowable = []) {
+	const requested = [];
+	const claim = (value, rank = 'normal') => ({ rank, mainsnak: { datavalue: { value } } });
+	const fetch = async url => {
+		const { host, searchParams } = new URL(url);
+		if (host === 'en.wikipedia.org') return { ok: true, json: async () => ({ query: { pages: [{ title: 'Place', pageprops: { wikibase_item: 'Q1' } }] } }) };
+		if (host === 'www.wikidata.org') return { ok: true, json: async () => ({ entities: { Q1: { claims:
+			Object.fromEntries(Object.entries(claims).map(([property, file]) => [property, [claim(file)]])),
+		} } }) };
+		const title = searchParams.get('titles');
+		requested.push(title);
+		return { ok: true, json: async () => ({ query: { pages: [{ title, imageinfo: [{
+			thumburl: `https://upload.wikimedia.org/wikipedia/commons/${title.slice(5)}`,
+			extmetadata: unshowable.includes(title) ? {} : { LicenseShortName: { value: 'CC0' } },
+		}] }] } }) };
+	};
+	return { fetch, requested };
+}
+
+const chosenFile = async fake => (await createWikimediaLookup(fake)(['Place']))?.image.url.split('/').pop() ?? null;
+const ALL_CLAIMS = { P41: 'flag.svg', P242: 'map.svg', P18: 'photo.jpg', P94: 'arms.svg', P948: 'banner.jpg' };
+
+test('prefers the general image, then the locator map, then the flag', async () => {
+	assert.strictEqual(await chosenFile(claimsFetch(ALL_CLAIMS)), 'photo.jpg');
+	const { P18, ...noPhoto } = ALL_CLAIMS;
+	assert.strictEqual(await chosenFile(claimsFetch(noPhoto)), 'map.svg');
+	assert.strictEqual(await chosenFile(claimsFetch({ P41: 'flag.svg' })), 'flag.svg');
+	assert.strictEqual(await chosenFile(claimsFetch({ P94: 'arms.svg', P948: 'banner.jpg' })), null);
+});
+
+test('moves on to the next field when a file can\'t be shown', async () => {
+	const fake = claimsFetch(ALL_CLAIMS, ['File:photo.jpg', 'File:map.svg']);
+	assert.strictEqual(await chosenFile(fake), 'flag.svg');
+	assert.deepStrictEqual(fake.requested, ['File:photo.jpg', 'File:map.svg', 'File:flag.svg']);
+	assert.strictEqual(await chosenFile(claimsFetch({ P18: 'photo.jpg' }, ['File:photo.jpg'])), null);
+});
