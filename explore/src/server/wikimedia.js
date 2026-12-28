@@ -8,6 +8,8 @@ const USER_AGENT = 'lucos_arachne (https://github.com/lucas42/lucos_arachne)';
 const IMAGE_HOSTS = ['upload.wikimedia.org', 'thumb.wikimedia.org'];
 const IMAGE_WIDTH = 480;
 const BATCH_SIZE = 50;
+// Wikidata's general image, locator map and flag, in order of preference
+const IMAGE_PROPERTIES = ['P18', 'P242', 'P41'];
 // Longer than the page is prepared to wait, so that a slow lookup still fills the cache.
 const REQUEST_TIMEOUT_MS = 5000;
 const CACHE_MS = 24 * 60 * 60 * 1000;
@@ -99,8 +101,8 @@ function resolveTitle(query, title) {
 	return title;
 }
 
-function bestP18(entity) {
-	const claims = (entity?.claims?.P18 ?? []).filter(c => c.rank !== 'deprecated');
+function bestValue(entity, property) {
+	const claims = (entity?.claims?.[property] ?? []).filter(c => c.rank !== 'deprecated');
 	const claim = claims.find(c => c.rank === 'preferred') ?? claims[0];
 	return claim?.mainsnak?.datavalue?.value ?? null;
 }
@@ -131,25 +133,27 @@ export function createWikimediaLookup({ fetch = globalThis.fetch, now = Date.now
 			if (id) itemIds.set(title, id);
 		}
 
-		const files = new Map(); // title -> Commons file name
+		const files = new Map(); // title -> Commons file names, best first
 		if (itemIds.size > 0) {
 			const { entities } = await get(WIKIDATA_API, {
 				action: 'wbgetentities', props: 'claims', ids: [...new Set(itemIds.values())].join('|'),
 			});
 			for (const [title, id] of itemIds) {
-				const file = bestP18(entities[id]);
-				if (file) files.set(title, `File:${file}`);
+				files.set(title, IMAGE_PROPERTIES.map(p => bestValue(entities[id], p)).filter(Boolean).map(f => `File:${f}`));
 			}
 		}
 
 		const images = new Map(titles.map(t => [t, null]));
-		if (files.size > 0) {
+		// One file per title each time, which keeps within the API's limit on titles
+		for (let choice = 0; choice < IMAGE_PROPERTIES.length; choice++) {
+			const wanted = [...files].filter(([title, names]) => !images.get(title) && names[choice]);
+			if (wanted.length === 0) break;
 			const { query: fileQuery } = await get(COMMONS_API, {
 				action: 'query', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: String(IMAGE_WIDTH),
-				iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl', titles: [...new Set(files.values())].join('|'),
+				iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl', titles: [...new Set(wanted.map(([, names]) => names[choice]))].join('|'),
 			});
-			for (const [title, file] of files) {
-				const resolved = resolveTitle(fileQuery, file);
+			for (const [title, names] of wanted) {
+				const resolved = resolveTitle(fileQuery, names[choice]);
 				images.set(title, toImage(fileQuery.pages.find(p => p.title === resolved)?.imageinfo?.[0]));
 			}
 		}
