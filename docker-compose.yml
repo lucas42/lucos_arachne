@@ -90,6 +90,8 @@ services:
     environment:
       - PORT=8080
       - KEY_LUCOS_ARACHNE
+      - KEY_LUCOS_IMAGES
+      - SYSTEM=lucos_arachne
       - ENVIRONMENT
       - AITHNE_ORIGIN
       - AITHNE_JWKS_URL
