@@ -26,10 +26,10 @@
     "@zazuko/yasgui": "^4.6.2",
     "css-loader": "^7.1.5",
     "folder-hash": "^6.0.0",
-    "lucos_navbar": "^2.3.2",
+    "lucos_navbar": "^2.3.4",
     "style-loader": "^4.0.0",
     "minimizer-webpack-plugin": "^5.16.2",
-    "webpack-cli": "^7.3.3"
+    "webpack-cli": "^7.3.4"
   },
   "overrides": {
     "decode-uri-component": ">=0.5.1",
