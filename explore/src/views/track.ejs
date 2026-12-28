@@ -3,7 +3,7 @@
 <%- include('partials/navigation') %>		<div class="module track" <% if (category) { %>data-category="<%= category %>"<% } %>>
 			<h1><%= prefLabel %></h1>
 			<div class='item-info'>
-				<p class="byline">Track<% if (track.artists.length) { %> by <%- include('partials/values', { values: track.artists }) %><% } %><% if (track.albums.length) { %> · from <%- include('partials/values', { values: track.albums }) %><% } %><% if (track.years.length) { %> · <%- include('partials/values', { values: track.years }) %><% } %></p>
+				<p class="byline">Track<% if (track.artists.length) { %> by <%- include('partials/values', { values: track.artists }) %><% } %><% if (track.albums.length) { %> ·&nbsp;from <%- include('partials/values', { values: track.albums }) %><% } %><% if (track.years.length) { %> ·&nbsp;<%- include('partials/values', { values: track.years }) %><% } %></p>
 <%- include('partials/source-links') %><%- include('partials/image') %>				<% if (track.facts.length) { %>
 					<dl class="facts">
 						<% for (const { label, values } of track.facts) { %>
