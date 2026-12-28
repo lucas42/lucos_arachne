@@ -4,7 +4,8 @@
 // Accepts an array of SPARQL result row objects (each with predicate, object,
 // predicateLabel?, predicateLabelRdfs?, objectLabel?, objectLabelRdfs? bindings).
 //
-// Returns: { prefLabel, types, typeEntries, predicates, wikipediaLink }
+// Returns: { prefLabel, types, typeEntries, predicates, unlabelled, wikipediaLink }
+// `unlabelled` is like `predicates`, for those with no label to show them under.
 // `types` holds type labels; `typeEntries` holds every type as { uri, label|null }.
 
 const SKOS_PREF_LABEL = 'http://www.w3.org/2004/02/skos/core#prefLabel';
@@ -41,6 +42,7 @@ export function processBindings(bindings) {
 	const types = [];
 	const typeEntries = [];
 	const predicates = {};
+	const unlabelled = {};
 
 	// Phase 1: Group all result rows by (predicate URI, object value).
 	// SPARQL's left-join OPTIONAL chain produces one row per combination of label
@@ -79,11 +81,11 @@ export function processBindings(bindings) {
 		}
 
 		const predicateLabelValue = bestLabelAcrossRows(rows, 'predicateLabel', 'predicateLabelRdfs');
-		if (!predicateLabelValue) continue;
 		if (object.type === 'bnode') continue;
 
-		if (!(predicate.value in predicates)) {
-			predicates[predicate.value] = {
+		const found = predicateLabelValue ? predicates : unlabelled;
+		if (!(predicate.value in found)) {
+			found[predicate.value] = {
 				label: predicateLabelValue,
 				type: object.type,
 				values: [],
@@ -104,17 +106,17 @@ export function processBindings(bindings) {
 			default:
 				throw new Error(`Can't render object type ${object.type}`);
 		}
-		predicates[predicate.value].values.push(value);
+		found[predicate.value].values.push(value);
 	}
 
 	// Sort each predicate's values alphabetically by label (non-word chars ignored).
-	for (const predicate of Object.values(predicates)) {
+	for (const predicate of [...Object.values(predicates), ...Object.values(unlabelled)]) {
 		predicate.values.sort((a, b) =>
 			a.label.replace(/\W/g, '').localeCompare(b.label.replace(/\W/g, ''))
 		);
 	}
 
-	return { prefLabel, types, typeEntries, predicates, wikipediaLink };
+	return { prefLabel, types, typeEntries, predicates, unlabelled, wikipediaLink };
 }
 
 // Process Phase A count bindings.
