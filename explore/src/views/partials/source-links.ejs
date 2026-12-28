@@ -1,0 +1,14 @@
+				<div class='item-links'>
+					<%
+					for (const link of closureLinks) {
+						%>
+						<a href="<%= link.uri %>" target="_blank"><%= link.label %></a>
+						<%
+					}
+					if (wikipediaLink) {
+						%>
+						<a href="<%= wikipediaLink %>" target="_blank">View on Wikipedia</a>
+						<%
+					}
+					%>
+				</div>

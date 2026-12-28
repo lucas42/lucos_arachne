@@ -10,6 +10,7 @@ import { sparqlProxy } from './sparqlProxy.js';
 import { createImageChooser } from './itemImage.js';
 import { createImageProxy } from './images.js';
 import { createWikimediaLookup } from './wikimedia.js';
+import { chooseTemplate, buildTrackPage } from './trackPage.js';
 import { findPrimaryUri, shouldRedirectToPrimary, filterClosurePredicates, buildClosureLinks } from './sameAsHelpers.js';
 
 const app = express();
@@ -475,6 +476,7 @@ app.get('/item', catchErrors(async (req, res) => {
 	const {
 		prefLabel: fallbackPrefLabel,
 		types,
+		typeEntries,
 		predicates,
 		wikipediaLink,
 	} = processBindings(phaseBBindings);
@@ -574,7 +576,10 @@ app.get('/item', catchErrors(async (req, res) => {
 
 	const closureLinks = buildClosureLinks(primaryUri, closureUris);
 
-	res.render('item', {
+	const template = chooseTemplate(typeEntries);
+
+	res.render(template, {
+		track: template === 'track' ? buildTrackPage(predicates, typeEntries) : null,
 		uri,
 		types,
 		prefLabel,

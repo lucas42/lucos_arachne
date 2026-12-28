@@ -1,0 +1,19 @@
+				<%
+				const isLyrics = key === 'http://purl.org/ontology/mo/lyrics';
+				%>
+				<h3 class="predicate-label">
+					<%= predicate.label %>
+					<% if (predicate.truncated) { %>
+						<span class="predicate-count">(<%= predicate.count.toLocaleString() %>)</span>
+					<% } %>
+				</h3>
+				<ul>
+					<% for (const value of predicate.values) { %>
+						<li<% if (isLyrics) { %> class="lyrics-value"<% } %>><%- include('value', { value }) %></li>
+					<% } %>
+				</ul>
+				<% if (predicate.truncated) { %>
+					<p class="see-all">
+						<a href="/explore/predicate-objects?uri=<%= encodeURIComponent(uri) %>&predicate=<%= encodeURIComponent(key) %>">See all <%= predicate.count.toLocaleString() %> &rarr;</a>
+					</p>
+				<% } %>
