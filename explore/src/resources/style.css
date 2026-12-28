@@ -116,10 +116,10 @@ body {
 	max-height: 320px;
 	background: #fff;
 }
-/* Artist photos' sizes aren't known, so hold space for the usual shape without distorting any other */
+/* lucOS images' sizes aren't known, so hold space for an artist photo's shape until the real one is */
 .item-image:not([style]) img {
 	width: 240px;
-	aspect-ratio: 544 / 306;
+	aspect-ratio: auto 544 / 306;
 	object-fit: contain;
 }
 .item-image figcaption {

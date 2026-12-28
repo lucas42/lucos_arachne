@@ -8,6 +8,7 @@ import { sortContainedIn } from './sortContainedIn.js';
 import { validateIri } from './validateIri.js';
 import { sparqlProxy } from './sparqlProxy.js';
 import { createImageChooser } from './itemImage.js';
+import { createImageProxy } from './images.js';
 import { createWikimediaLookup } from './wikimedia.js';
 import { findPrimaryUri, shouldRedirectToPrimary, filterClosurePredicates, buildClosureLinks } from './sameAsHelpers.js';
 
@@ -161,12 +162,15 @@ async function checkSparqlLatency() {
 
 
 app.set('trust proxy', 1);
-app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 100 }));
+// Images are counted separately, so that showing them doesn't use up the allowance for pages
+app.use('/images', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100 }));
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, skip: req => req.path.startsWith('/images/') }));
 app.use((req, res, next) => app.auth(req, res, next));
 
 app.get('/', catchErrors(async (req, res) => {
 	res.render('index');
 }));
+app.get('/images/:id', catchErrors(createImageProxy()));
 app.get('/sparql-explorer', catchErrors(async (req, res) => {
 	res.render('sparql');
 }));
