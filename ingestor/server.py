@@ -162,10 +162,10 @@ class WebhookHandler(BaseHTTPRequestHandler):
 		if not any(event_type.endswith(suffix) for suffix in ("Created", "Added", "Updated", "Linked", "Unlinked", "Deleted", "Merged")):
 			self.send_error(404, "Webhook type Not Found")
 			return
-		# lucos_media_metadata_api's albumDeleted has no url.  Set it before the checks below apply.
-		album = event.get("album")
-		if event_type.endswith("Deleted") and "url" not in event and isinstance(album, dict) and "uri" in album:
-			event["url"] = album["uri"]
+		# lucos_media_metadata_api's albumDeleted and artistDeleted have no url.  Set it before the checks below apply.
+		entity = event.get("album", event.get("artist"))
+		if event_type.endswith("Deleted") and "url" not in event and isinstance(entity, dict) and "uri" in entity:
+			event["url"] = entity["uri"]
 		for field in _URI_FIELDS:
 			if field in event and not _is_valid_uri(event[field]):
 				print(f"Rejecting {event_type} webhook with invalid {field}: {event[field]!r}")
