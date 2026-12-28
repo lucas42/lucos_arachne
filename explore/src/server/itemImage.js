@@ -47,7 +47,7 @@ function wikipediaTitle(dbpediaUri) {
  * @param rawSparql  as above, on an endpoint which supports GRAPH clauses
  * @param wikimedia  see createWikimediaLookup
  */
-export function createImageChooser({ sparql, rawSparql, wikimedia, fetch = globalThis.fetch, timeoutMs = 1000 }) {
+export function createImageChooser({ sparql, rawSparql, wikimedia, fetch = globalThis.fetch, timeoutMs = 2500 }) {
 
 	// A source which fails shouldn't stop the next one being tried.
 	async function attempt(source) {
