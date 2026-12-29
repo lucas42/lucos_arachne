@@ -586,7 +586,7 @@ app.get('/item', catchErrors(async (req, res) => {
 
 	res.render(template, {
 		track,
-		categories: await itemCategories([track ?? predicates, image], sparqlFetch),
+		categories: await itemCategories(track ?? predicates, sparqlFetch),
 		uri,
 		types,
 		prefLabel,

@@ -8,6 +8,7 @@ import { writeFileSync, mkdirSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { fetchWithRetry } from './fetchWithRetry.js';
+import { categoryHover } from './categoryHover.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -35,6 +36,7 @@ async function main() {
 		cssLines.push(`\t--category-background: ${background};`);
 		cssLines.push(`\t--category-border: ${border};`);
 		cssLines.push(`\t--category-text: ${text};`);
+		cssLines.push(`\t--category-hover: ${categoryHover(background)};`);
 		cssLines.push('}');
 		cssLines.push('');
 	}
