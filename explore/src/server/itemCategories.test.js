@@ -42,3 +42,9 @@ test('shows categorised links as chips, separated by spaces only when all are', 
 	const mixed = await render([{ uri: 'urn:a', label: 'A' }, { uri: 'urn:none', label: 'N' }]);
 	assert.match(mixed, /<\/a>, <a href="\/explore\/item\?uri=urn%3Anone">N<\/a>$/);
 });
+
+test('leaves the related item in an image caption as an ordinary link', async () => {
+	const image = { url: '/i', related: { uri: 'urn:a', name: 'A', relation: 'album' } };
+	const html = await ejs.renderFile(view('partials/image'), { image, prefLabel: 'P', categories: new Map([['urn:a', 'Musical']]) });
+	assert.match(html, /<a href="\/explore\/item\?uri=urn%3Aa">A<\/a>/);
+});
