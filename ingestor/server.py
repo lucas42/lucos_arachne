@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from authorised_fetch import fetch_url
 from origins import is_webhook_origin
 from triplestore import live_systems, replace_item_in_triplestore, delete_item_in_triplestore, merge_items_in_triplestore, session as triplestore_session
-from searchindex import update_searchindex, delete_doc_in_searchindex, update_person_docs_in_searchindex
+from searchindex import update_searchindex, refresh_linked_tracks, delete_doc_in_searchindex, update_person_docs_in_searchindex
 
 if not os.environ.get("PORT"):
 	sys.exit("\033[91mPORT not set\033[0m")
@@ -44,7 +44,8 @@ def _process_event(event):
 		if event_type.endswith("Created") or event_type.endswith("Added") or event_type.endswith("Updated") or event_type.endswith("Linked") or event_type.endswith("Unlinked"):
 			(content, content_type) = fetch_url(event["source"], event["url"])
 			replace_item_in_triplestore(event["url"], live_systems[event["source"]], content, content_type)
-			update_searchindex(event["source"], content, content_type)
+			update_searchindex(triplestore_session, event["source"], content, content_type)
+			refresh_linked_tracks(triplestore_session, event["url"], live_systems["lucos_media_metadata_api"])
 			# Re-compute foaf:Person closures so that e.g. a contactLinked event whose
 			# new RDF includes owl:sameAs produces a merged doc and removes any
 			# previously-standalone eolas Person doc.
@@ -58,7 +59,8 @@ def _process_event(event):
 			delete_doc_in_searchindex(event["source"], event["sourceUri"])
 			(content, content_type) = fetch_url(event["source"], event["targetUri"])
 			replace_item_in_triplestore(event["targetUri"], live_systems[event["source"]], content, content_type)
-			update_searchindex(event["source"], content, content_type)
+			update_searchindex(triplestore_session, event["source"], content, content_type)
+			refresh_linked_tracks(triplestore_session, event["targetUri"], live_systems["lucos_media_metadata_api"])
 			# Re-compute Person closures — merging two contacts changes the sameAs
 			# topology and can leave stale sourceUri entries in secondary_uris.
 			contacts_graph_uri = live_systems.get("lucos_contacts", "")

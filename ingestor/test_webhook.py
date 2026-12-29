@@ -6,7 +6,7 @@ import sys
 import types
 from concurrent.futures import Future
 from http.server import BaseHTTPRequestHandler
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 
@@ -20,6 +20,7 @@ _replace_item_mock = MagicMock()
 _delete_item_mock = MagicMock()
 _merge_items_mock = MagicMock()
 _update_searchindex_mock = MagicMock()
+_refresh_linked_tracks_mock = MagicMock()
 _delete_doc_mock = MagicMock()
 
 _update_person_docs_mock = MagicMock()
@@ -46,6 +47,7 @@ for mod_name, attrs in [
         "searchindex",
         {
             "update_searchindex": _update_searchindex_mock,
+            "refresh_linked_tracks": _refresh_linked_tracks_mock,
             "delete_doc_in_searchindex": _delete_doc_mock,
             "update_person_docs_in_searchindex": _update_person_docs_mock,
         },
@@ -127,6 +129,7 @@ def _make_request(body: dict, path: str = "/webhook", auth: str | None = "Bearer
     _delete_item_mock.reset_mock()
     _merge_items_mock.reset_mock()
     _update_searchindex_mock.reset_mock()
+    _refresh_linked_tracks_mock.reset_mock()
     _delete_doc_mock.reset_mock()
     _update_person_docs_mock.reset_mock()
 
@@ -196,6 +199,9 @@ def test_created_event_fetches_and_replaces():
     _fetch_url_mock.assert_called_once_with("lucos_eolas", "https://eolas.l42.eu/metadata/1")
     _replace_item_mock.assert_called_once()
     _update_searchindex_mock.assert_called_once()
+    _refresh_linked_tracks_mock.assert_called_once_with(
+        ANY, "https://eolas.l42.eu/metadata/1", _live_systems["lucos_media_metadata_api"],
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -267,7 +273,10 @@ def test_merged_event_refreshes_target_in_searchindex():
         "<rdf/>",
         "application/rdf+xml",
     )
-    _update_searchindex_mock.assert_called_once_with("lucos_eolas", "<rdf/>", "application/rdf+xml")
+    _update_searchindex_mock.assert_called_once_with(ANY, "lucos_eolas", "<rdf/>", "application/rdf+xml")
+    _refresh_linked_tracks_mock.assert_called_once_with(
+        ANY, "https://eolas.l42.eu/metadata/new", _live_systems["lucos_media_metadata_api"],
+    )
 
 
 def test_merged_event_generic_suffix():
