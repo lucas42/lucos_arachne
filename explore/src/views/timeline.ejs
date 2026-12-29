@@ -3,6 +3,7 @@
 		<title>LucOs Arachne - Historical Events Timeline</title>
 		<meta name="viewport" content="initial-scale=1.0, width=device-width" />
 		<link href="/explore/style.css" rel="stylesheet" />
+		<link href="/explore/categories.css" rel="stylesheet" />
 		<link rel="icon" href="/icon.png" />
 		<link rel="manifest" href="/manifest.json" />
 	</head>
@@ -16,7 +17,7 @@
 				<% for (const event of dated) { %>
 				<li class="timeline-event">
 					<span class="event-date"><%= event.dateLabel %></span>
-					<a class="event-name" href="/explore/item?uri=<%= encodeURIComponent(event.uri) %>"><%= event.label %></a>
+					<span class="event-name"><%- include('partials/item-link', { uri: event.uri, label: event.label }) %></span>
 					<div class="duration-bar-container">
 						<div class="duration-bar" style="width: <%= event.durationPct %>%"></div>
 					</div>
@@ -29,7 +30,7 @@
 			<h2>Events without known dates</h2>
 			<ul class="undated-events">
 				<% for (const event of undated) { %>
-				<li><a href="/explore/item?uri=<%= encodeURIComponent(event.uri) %>"><%= event.label %></a></li>
+				<li><%- include('partials/item-link', { uri: event.uri, label: event.label }) %></li>
 				<% } %>
 			</ul>
 		</div>

@@ -1,1 +1,1 @@
-<% values.forEach((value, i) => { if (i > 0) { %>, <% } %><%- include('value', { value }) %><% }) %>
+<% const separator = values.every(v => locals.categories?.has(v.uri)) ? ' ' : ', '; values.forEach((value, i) => { if (i > 0) { %><%= separator %><% } %><%- include('value', { value }) %><% }) %>

@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import ejs from 'ejs';
+import { itemCategories, collectUris } from './itemCategories.js';
+
+const literal = value => ({ type: 'literal', value });
+const row = (uri, label) => ({ uri: literal(uri), label: literal(label) });
+const view = name => fileURLToPath(new URL(`../views/${name}.ejs`, import.meta.url));
+
+test('collects every item URI, including nested ones, and skips unsafe ones', () => {
+	const data = {
+		p: { values: [{ uri: 'urn:a', also: [{ uri: 'urn:b' }] }, { inlinePredicates: { q: { values: [{ uri: 'urn:c' }] } } }] },
+		image: { related: { uri: 'urn:d' } },
+		bad: { uri: 'urn:x> } SELECT' },
+	};
+	assert.deepEqual([...collectUris(data)], ['urn:a', 'urn:b', 'urn:c', 'urn:d']);
+});
+
+test('makes one query, taking the alphabetically first category', async () => {
+	const queries = [];
+	const categories = await itemCategories([{ uri: 'urn:a' }, { uri: 'urn:b' }], async query => {
+		queries.push(query);
+		return [row('urn:a', 'Temporal'), row('urn:a', 'Musical')];
+	});
+	assert.equal(queries.length, 1);
+	assert.match(queries[0], /VALUES \?uri \{ <urn:a> <urn:b> \}/);
+	assert.deepEqual([...categories], [['urn:a', 'Musical']]);
+});
+
+test('carries on without colours if the lookup fails, and skips it with nothing to look up', async t => {
+	t.mock.method(console, 'error', () => {});
+	assert.equal((await itemCategories({ uri: 'urn:a' }, async () => { throw new Error('down'); })).size, 0);
+	assert.equal((await itemCategories({}, () => assert.fail('queried'))).size, 0);
+});
+
+test('shows categorised links as chips, separated by spaces only when all are', async () => {
+	const categories = new Map([['urn:a', 'Musical'], ['urn:b', 'Temporal']]);
+	const render = values => ejs.renderFile(view('partials/values'), { values, categories });
+	const chips = await render([{ uri: 'urn:a', label: 'A' }, { uri: 'urn:b', label: 'B' }]);
+	assert.equal(chips, '<a href="/explore/item?uri=urn%3Aa" class="chip" data-category="Musical">A</a> <a href="/explore/item?uri=urn%3Ab" class="chip" data-category="Temporal">B</a>');
+	const mixed = await render([{ uri: 'urn:a', label: 'A' }, { uri: 'urn:none', label: 'N' }]);
+	assert.match(mixed, /<\/a>, <a href="\/explore\/item\?uri=urn%3Anone">N<\/a>$/);
+});

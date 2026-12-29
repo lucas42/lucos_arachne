@@ -1,0 +1,1 @@
+<% const itemCategory = locals.categories?.get(uri); %><a href="/explore/item?uri=<%= encodeURIComponent(uri) %>"<% if (itemCategory) { %> class="chip" data-category="<%= itemCategory %>"<% } %>><%= label %></a>
