@@ -1,6 +1,16 @@
 body {
 	background: #d8fff0;
 }
+main {
+	max-width: 60rem;
+	margin: 0 auto;
+}
+main.track-narrow {
+	max-width: 45rem;
+}
+main.track-wide {
+	max-width: 70rem;
+}
 #intro {
 	display: flex;
 	align-items: center;
@@ -256,6 +266,56 @@ nav.pagination a {
 }
 .prewrap {
 	white-space: pre-wrap;
+}
+.facts dd p {
+	margin: 0 0 0.5em;
+}
+.facts dd p:last-child {
+	margin-bottom: 0;
+}
+/* Keeps the floated image from overlapping what follows */
+.track-facts {
+	display: flow-root;
+}
+.lyrics {
+	background: color-mix(in srgb, var(--category-background, #555) 8%, white);
+	border-left: 4px solid var(--category-border, #555);
+	border-radius: 5px;
+	padding: 1rem;
+}
+.lyrics h2 {
+	margin-top: 0;
+}
+.lyrics .prewrap {
+	font-family: Georgia, "Times New Roman", serif;
+	font-size: 1.15rem;
+	line-height: 1.6;
+}
+@media (min-width: 900px) {
+	.track-columns.has-words {
+		display: grid;
+		grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+		grid-template-areas: "facts words" "details words";
+		grid-template-rows: auto 1fr;
+		column-gap: 2rem;
+	}
+	.has-words .track-facts {
+		grid-area: facts;
+	}
+	.has-words .track-words {
+		grid-area: words;
+	}
+	/* Level with the source links */
+	.has-words .track-words > :first-child {
+		margin-top: 10px;
+	}
+	.has-words .track-details {
+		grid-area: details;
+	}
+	.has-words .item-image {
+		float: none;
+		margin: 10px auto;
+	}
 }
 details {
 	margin-top: 1em;

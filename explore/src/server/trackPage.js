@@ -123,5 +123,6 @@ export function buildTrackPage(predicates, typeEntries, unlabelled = {}) {
 		artists, albums, years, facts, comments, warnings, lyrics,
 		lyricsLang: code && !NOT_A_LANGUAGE.includes(code.toLowerCase()) ? code : null,
 		fileDetails, other,
+		hasWords: lyrics.length > 0 || warnings.length > 0,
 	};
 }

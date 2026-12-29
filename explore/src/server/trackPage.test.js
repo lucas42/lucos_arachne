@@ -89,7 +89,8 @@ test('only marks lyrics with a language when there is exactly one real one', () 
 test('shows no empty sections for a sparse track', async () => {
 	const html = await render({ [`${DCTERMS}identifier`]: predicate([literal('https://files.example/a.mp3')]) });
 	assert.match(html, /<p class="byline">Track<\/p>/);
-	assert.doesNotMatch(html, /<h2|<h3|Content warning/);
+	assert.doesNotMatch(html, /<h2|<h3|<section|Content warning|has-words/);
+	assert.match(html, /<main class="track-narrow">/);
 	assert.equal(html.match(/<dl/g).length, 1); // in file details
 });
 
@@ -101,8 +102,9 @@ test('renders lyrics and comments without added whitespace', async () => {
 		[`${MEDIA}trigger`]: predicate([entity('urn:war', 'War')]),
 	});
 	assert.match(html, /<div class="prewrap" lang="ga">One\nTwo<\/div>/);
-	assert.match(html, /<p class="prewrap">Nice<\/p>/);
-	assert.match(html, /<p>Content warning: <a href="\/explore\/item\?uri=urn%3Awar">War<\/a><\/p>[^<]*<h2>Lyrics<\/h2>/);
+	assert.match(html, /<dt>Comment<\/dt>\s*<dd><p class="prewrap">Nice<\/p><\/dd>\s*<\/dl>/);
+	assert.match(html, /<p>Content warning: <a href="\/explore\/item\?uri=urn%3Awar">War<\/a><\/p>\s*<section class="lyrics">\s*<h2>Lyrics<\/h2>/);
+	assert.match(html, /<main class="track-wide">/);
 });
 
 // Raw SPARQL bindings for predicates which have no label
