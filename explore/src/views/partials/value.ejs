@@ -14,7 +14,4 @@ if (value.href) {
 } else {
 	%><%= value.label %><%
 }
-if (value.also && value.also.length > 0) {
-	%> <em>(also: <%- include('values', { values: value.also }) %>)</em><%
-}
 %>

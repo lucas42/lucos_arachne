@@ -4,7 +4,7 @@ import { middleware as authMiddleware } from './auth.js';
 import { processBindings, processPhaseACounts, processPhaseCBindings, bestLabelAcrossRows } from './processBindings.js';
 import { computeDisplayLabels } from './disambiguate.js';
 import { formatYearRange } from './formatYearRange.js';
-import { sortContainedIn } from './sortContainedIn.js';
+import { containmentChains } from './containmentChains.js';
 import { validateIri } from './validateIri.js';
 import { sparqlProxy } from './sparqlProxy.js';
 import { createImageChooser } from './itemImage.js';
@@ -535,15 +535,15 @@ app.get('/item', catchErrors(async (req, res) => {
 	// correctly ignores blank-node values (which wouldn't be place URIs anyway).
 	await expandSkolemInline(predicates);
 
-	// Phase D: topological sort for containedIn places.
+	// Phase D: lay out containedIn places as chains.
 	// The inferred triplestore materialises all transitive containedIn pairs, so
 	// a VALUES-based query over the containedIn value set gives us the full chain
-	// structure we need to sort by depth (most-general first) and detect forks.
+	// structure between them.
 	const CONTAINED_IN_PRED = 'https://eolas.l42.eu/ontology/containedIn';
 	const containedInPred = predicates[CONTAINED_IN_PRED];
 	if (containedInPred) {
 		const uriValues = containedInPred.values.filter(v => v.uri);
-		if (uriValues.length > 1) {
+		if (uriValues.length > 0) {
 			const valuesClause = uriValues.map(v => `<${v.uri}>`).join(' ');
 			const chainBindings = await sparqlFetch(`
 				PREFIX eolas: <https://eolas.l42.eu/ontology/>
@@ -557,7 +557,7 @@ app.get('/item', catchErrors(async (req, res) => {
 				child: row.child.value,
 				parent: row.parent.value,
 			}));
-			containedInPred.values = sortContainedIn(uriValues, chainPairs);
+			containedInPred.chains = containmentChains(uriValues, chainPairs);
 		}
 	}
 
