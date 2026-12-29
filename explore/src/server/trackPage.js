@@ -1,5 +1,4 @@
-// Chooses the template for an item page, and arranges a track's predicates into
-// the groups the track template shows.
+// Arranges a track's predicates into the groups the track template shows.
 
 const MO = 'http://purl.org/ontology/mo/';
 const MEDIA = 'https://media-api.l42.eu/ontology#';
@@ -8,16 +7,11 @@ const FOAF = 'http://xmlns.com/foaf/0.1/';
 const SCHEMA = 'https://schema.org/';
 
 const TRACK = `${MO}Track`;
-const TEMPLATES = { [TRACK]: 'track' };
 
 const LANGUAGE_URI = /^https:\/\/eolas\.l42\.eu\/metadata\/language\/([a-z-]+)\/$/i;
 const NOT_A_LANGUAGE = ['zxx', 'und', 'mul', 'mis'];
 const MUSICBRAINZ_URI = /^https?:\/\/musicbrainz\.org\//;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-export function chooseTemplate(typeEntries) {
-	return typeEntries.map(type => TEMPLATES[type.uri]).find(Boolean) ?? 'item';
-}
 
 // An xsd:duration as m:ss or h:mm:ss
 export function formatDuration(value) {
