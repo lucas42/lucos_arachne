@@ -288,11 +288,15 @@ nav.pagination {
 .timeline-event:last-child {
 	border-bottom: none;
 }
-.event-date {
+/* An event page's byline matches the timeline's dates */
+.event-date,
+.event .byline {
 	font-family: monospace;
+	color: #555;
+}
+.event-date {
 	min-width: 160px;
 	text-align: right;
-	color: #555;
 	flex-shrink: 0;
 }
 .event-name {
