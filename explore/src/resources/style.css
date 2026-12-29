@@ -41,6 +41,10 @@ body[data-category] .module h2,
 body[data-category] .module h3.predicate-label {
 	border-bottom: 2px solid var(--category-border);
 }
+/* Stops the border at the edge of a floated image */
+body[data-category] .module h3.predicate-label {
+	display: flow-root;
+}
 body[data-category] details > summary {
 	border-left: 4px solid var(--category-border);
 	padding-left: 6px;
