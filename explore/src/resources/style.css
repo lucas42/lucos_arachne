@@ -16,7 +16,7 @@ a.chip:visited {
 	font-size: 0.8125rem;
 	line-height: 1.3846;
 	padding: 2px 6px;
-	margin: 0 3px 3px 0;
+	margin: 0 0 3px 0;
 	border-radius: 3px;
 	border: 1px solid var(--category-border);
 	background-color: var(--category-background);
