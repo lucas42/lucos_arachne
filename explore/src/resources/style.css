@@ -305,6 +305,10 @@ nav.pagination a {
 	.has-words .track-words {
 		grid-area: words;
 	}
+	/* Level with the source links */
+	.has-words .track-words > :first-child {
+		margin-top: 10px;
+	}
 	.has-words .track-details {
 		grid-area: details;
 	}
