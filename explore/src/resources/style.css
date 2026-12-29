@@ -1,6 +1,49 @@
 body {
 	background: #d8fff0;
 }
+/* No specificity, so that buttons can set their own colours */
+:where(a:link, a:visited) {
+	color: #0645ad;
+}
+/* A link to an item which has a category */
+a.chip:link,
+a.chip:visited {
+	background: var(--category-background);
+	color: var(--category-text);
+	border: 1px solid var(--category-border);
+	border-radius: 3px;
+	padding: 0 6px;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+	box-decoration-break: clone;
+}
+/* Room between chips on neighbouring lines */
+.byline,
+.facts dd,
+li:has(> a.chip) {
+	line-height: 1.6;
+}
+a.chip:hover {
+	text-decoration: underline;
+}
+a.chip:focus-visible {
+	outline: 3px solid #02666d;
+	outline-offset: 2px;
+}
+body[data-category] {
+	background: color-mix(in srgb, var(--category-background) 10%, white);
+}
+body[data-category] .module {
+	background: color-mix(in srgb, var(--category-background) 3%, white);
+}
+body[data-category] .module h2,
+body[data-category] .module h3.predicate-label {
+	border-bottom: 2px solid var(--category-border);
+}
+body[data-category] details > summary {
+	border-left: 4px solid var(--category-border);
+	padding-left: 6px;
+}
 main {
 	max-width: 60rem;
 	margin: 0 auto;
@@ -158,9 +201,6 @@ nav.pagination {
 	text-align: center;
 	padding-bottom: 5px;
 }
-nav.pagination a {
-	color: LinkText; /* Override visited link colours etc */
-}
 .timeline {
 	list-style: none;
 	padding: 10px 20px;
@@ -256,7 +296,26 @@ nav.pagination a {
 .facts dd {
 	margin: 0;
 }
+/* The padding replaces the column gap, so that each row's line is unbroken */
+body[data-category] .facts {
+	gap: 0;
+}
+body[data-category] .facts > * {
+	padding: 3px 0;
+}
+body[data-category] .facts > dt {
+	padding-right: 1em;
+}
+body[data-category] .facts > :nth-child(n + 3) {
+	border-top: 1px solid color-mix(in srgb, var(--category-border) 25%, white);
+}
 @media (max-width: 359px) {
+	body[data-category] .facts > dt {
+		padding-bottom: 0;
+	}
+	body[data-category] .facts > dd:nth-child(n) {
+		border-top: none;
+	}
 	.facts {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -335,9 +394,6 @@ summary:focus-visible {
 	color: #fff;
 	text-decoration: none;
 	border-radius: 6px;
-}
-.module-cta:visited {
-	color: #fff;
 }
 .module-cta:hover {
 	background-color: #014d52;

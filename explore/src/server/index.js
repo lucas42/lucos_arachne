@@ -11,6 +11,7 @@ import { createImageChooser } from './itemImage.js';
 import { createImageProxy } from './images.js';
 import { createWikimediaLookup } from './wikimedia.js';
 import { chooseTemplate, buildTrackPage } from './trackPage.js';
+import { itemCategories } from './itemCategories.js';
 import { findPrimaryUri, shouldRedirectToPrimary, filterClosurePredicates, buildClosureLinks } from './sameAsHelpers.js';
 
 const app = express();
@@ -235,7 +236,7 @@ app.get('/timeline', catchErrors(async (req, res) => {
 		}
 	}
 
-	res.render('timeline', { dated, undated });
+	res.render('timeline', { dated, undated, categories: await itemCategories([dated, undated], sparqlFetch) });
 }));
 app.get('/search', catchErrors(async (req, res) => {
 	if (!req.query.q) {
@@ -580,8 +581,12 @@ app.get('/item', catchErrors(async (req, res) => {
 	const template = chooseTemplate(typeEntries);
 	if (template === 'track') await expandSkolemInline(unlabelled);
 
+	const track = template === 'track' ? buildTrackPage(predicates, typeEntries, unlabelled) : null;
+	const image = await imagePromise;
+
 	res.render(template, {
-		track: template === 'track' ? buildTrackPage(predicates, typeEntries, unlabelled) : null,
+		track,
+		categories: await itemCategories([track ?? predicates, image], sparqlFetch),
 		uri,
 		types,
 		prefLabel,
@@ -589,7 +594,7 @@ app.get('/item', catchErrors(async (req, res) => {
 		wikipediaLink,
 		category,
 		closureLinks,
-		image: await imagePromise,
+		image,
 	});
 }));
 
@@ -666,6 +671,7 @@ app.get('/predicate-objects', catchErrors(async (req, res) => {
 		predicateLabel,
 		totalCount,
 		values,
+		categories: await itemCategories(values, sparqlFetch),
 		page,
 		totalPages,
 		pageSize: PAGE_SIZE,
