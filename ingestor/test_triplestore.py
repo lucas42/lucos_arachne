@@ -1,6 +1,8 @@
 """Tests for triplestore.py helper functions."""
 import hashlib
+import fcntl
 import os
+import threading
 os.environ.setdefault("KEY_LUCOS_ARACHNE", "test-key")
 
 from unittest.mock import MagicMock, patch, call
@@ -809,3 +811,18 @@ def test_compute_inferences_skips_values_which_are_not_safe_iris(capsys):
     assert not any("SERVICE" in query for query in queries)
     assert diff.call_args.args[1] == "<https://example.com/a> <https://example.com/within> <https://example.com/c> ."
     assert "isn't a safe IRI" in capsys.readouterr().out
+
+
+def test_compute_inferences_waits_for_a_rebuild_already_running(tmp_path):
+    lock_path = tmp_path / "inference.lock"
+    ran = threading.Event()
+    with patch.object(triplestore, "_INFERENCE_LOCK_FILE", str(lock_path)), \
+            patch.object(triplestore, "_compute_inferences", side_effect=ran.set):
+        with open(lock_path, "a") as other_rebuild:
+            fcntl.flock(other_rebuild, fcntl.LOCK_EX)
+            thread = threading.Thread(target=triplestore.compute_inferences)
+            thread.start()
+            assert not ran.wait(0.2)
+            fcntl.flock(other_rebuild, fcntl.LOCK_UN)
+        thread.join(5)
+    assert ran.is_set()

@@ -278,15 +278,16 @@ def test_phase1_failure_prevents_searchindex_update():
 
 
 # ---------------------------------------------------------------------------
-# any_changed guard on compute_inferences
+# when compute_inferences runs
 # ---------------------------------------------------------------------------
 
-def test_all_unchanged_skips_inference():
-    """compute_inferences is not called when all sources hashed identically."""
+def test_inference_runs_when_no_source_had_anything_to_write():
+    """Webhooks may already have written the changes, so links are worked out regardless."""
     _reset_mocks()
     _get_source_hash_mock.return_value = _expected_hash(_CONTENT, _CONTENT_TYPE)
     ingest.run_ingest()
-    _compute_inferences_mock.assert_not_called()
+    _execute_sparql_update_mock.assert_not_called()
+    _compute_inferences_mock.assert_called_once()
 
 
 def test_changed_source_triggers_inference():
@@ -295,18 +296,6 @@ def test_changed_source_triggers_inference():
     _get_source_hash_mock.return_value = None
     ingest.run_ingest()
     _compute_inferences_mock.assert_called_once()
-
-
-def test_diff_none_but_hash_changed_skips_inference():
-    """
-    If diff returns None (RDF semantically unchanged despite different bytes),
-    no triplestore writes occur and inference is not triggered.
-    """
-    _reset_mocks()
-    _get_source_hash_mock.return_value = "sha256:old"
-    _diff_graph_mock.return_value = None
-    ingest.run_ingest()
-    _compute_inferences_mock.assert_not_called()
 
 
 def test_phase1_failure_skips_inference():

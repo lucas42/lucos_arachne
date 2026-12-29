@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from authorised_fetch import fetch_url
 from origins import is_webhook_origin
-from triplestore import live_systems, replace_item_in_triplestore, delete_item_in_triplestore, merge_items_in_triplestore, session as triplestore_session
+from triplestore import live_systems, replace_item_in_triplestore, delete_item_in_triplestore, merge_items_in_triplestore, compute_inferences, session as triplestore_session
 from searchindex import update_searchindex, refresh_linked_tracks, delete_doc_in_searchindex, update_person_docs_in_searchindex
 
 if not os.environ.get("PORT"):
@@ -20,6 +20,10 @@ _failed_ingestion_count = 0
 _last_failure_at = None   # float timestamp of most recent per-item failure, or None
 _counter_lock = threading.Lock()
 _executor = ThreadPoolExecutor(max_workers=10)
+
+# Set after each triplestore write, so that the inferred links get rebuilt
+_inference_needed = threading.Event()
+_INFERENCE_INTERVAL_SECONDS = 300
 
 _URI_FIELDS = ("url", "sourceUri", "targetUri")
 # These are interpolated into SPARQL Update strings, so nothing which could close an <IRI> is allowed
@@ -37,6 +41,24 @@ def _increment_failure():
 		_last_failure_at = time.time()
 
 
+def _run_pending_inference():
+	"""Wait for a triplestore write, rebuild the inferred links, then pause so that a burst shares one rebuild."""
+	_inference_needed.wait()
+	# Cleared before the rebuild, so that a write during it causes another one
+	_inference_needed.clear()
+	try:
+		compute_inferences()
+	except Exception:
+		traceback.print_exc()
+		_inference_needed.set()
+	time.sleep(_INFERENCE_INTERVAL_SECONDS)
+
+
+def _inference_loop():
+	while True:
+		_run_pending_inference()
+
+
 def _process_event(event):
 	"""Process a validated webhook event. Runs in a thread pool worker."""
 	try:
@@ -44,6 +66,7 @@ def _process_event(event):
 		if event_type.endswith("Created") or event_type.endswith("Added") or event_type.endswith("Updated") or event_type.endswith("Linked") or event_type.endswith("Unlinked"):
 			(content, content_type) = fetch_url(event["source"], event["url"])
 			replace_item_in_triplestore(event["url"], live_systems[event["source"]], content, content_type)
+			_inference_needed.set()
 			update_searchindex(triplestore_session, event["source"], content, content_type)
 			refresh_linked_tracks(triplestore_session, event["url"], live_systems["lucos_media_metadata_api"])
 			# Re-compute foaf:Person closures so that e.g. a contactLinked event whose
@@ -53,12 +76,15 @@ def _process_event(event):
 			update_person_docs_in_searchindex(triplestore_session, contacts_graph_uri)
 		elif event_type.endswith("Deleted"):
 			delete_item_in_triplestore(event["url"], live_systems[event["source"]])
+			_inference_needed.set()
 			delete_doc_in_searchindex(event["source"], event["url"])
 		elif event_type.endswith("Merged"):
 			merge_items_in_triplestore(event["sourceUri"], event["targetUri"], live_systems[event["source"]])
+			_inference_needed.set()
 			delete_doc_in_searchindex(event["source"], event["sourceUri"])
 			(content, content_type) = fetch_url(event["source"], event["targetUri"])
 			replace_item_in_triplestore(event["targetUri"], live_systems[event["source"]], content, content_type)
+			_inference_needed.set()
 			update_searchindex(triplestore_session, event["source"], content, content_type)
 			refresh_linked_tracks(triplestore_session, event["targetUri"], live_systems["lucos_media_metadata_api"])
 			# Re-compute Person closures — merging two contacts changes the sameAs
@@ -186,6 +212,7 @@ class WebhookHandler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
 	if not _get_valid_keys():
 		print("\033[93mWARNING: CLIENT_KEYS has no key for lucos_loganne — all webhook requests will be rejected (fail-closed)\033[0m", file=sys.stderr)
+	threading.Thread(target=_inference_loop, daemon=True).start()
 	server = HTTPServer(('', port), WebhookHandler)
 	print("Server started on port %s" % (port))
 	server.serve_forever()
