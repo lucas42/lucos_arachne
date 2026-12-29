@@ -43,6 +43,8 @@ Before calling `replace_graph_in_triplestore` for a source, hash the incoming pa
 - **Ontologies:** the 12 cached ontology files in `ingestor/ontologies/` change only when the repo changes. Hashing the file bytes makes almost all of them no-ops between deploys.
 - **Inference rebuild:** `compute_inferences()` runs only if at least one raw graph was actually rewritten in this cycle. If every source hashed identically to its last run, the inferred graph is left alone.
 
+  > **Changed by the [amendment of 2026-12-29](#amendment-2026-12-29-links-are-also-rebuilt-after-webhooks):** `compute_inferences()` now runs on every full ingest, and after webhooks.
+
 The expected steady-state behaviour is: most runs touch zero graphs and incur no TDB2 writes at all. Runs after a real source change touch one or two graphs. This already captures the bulk of the benefit.
 
 ### Diff-based ingestion (Option 2)
@@ -84,6 +86,8 @@ Run `POST /$/compact/arachne?deleteOld=true` on a fixed schedule, at lower frequ
 Scope, schedule, and implementation are tracked independently in #389. After Options 2 and 1 ship, the schedule may drop to monthly; until they ship, weekly is appropriate.
 
 ### Security considerations
+
+> **Changed by the [amendment of 2026-12-29](#amendment-2026-12-29-links-are-also-rebuilt-after-webhooks):** webhooks can now start a rebuild of the inferred graph, at most once every 5 minutes.
 
 lucas42 confirmed on #386 that the expensive `DROP` + rebuild path is reachable only by cron and container restart; it is not externally triggerable. Loganne webhooks invoke the item-level helpers (`replace_item_in_triplestore`, `merge_items_in_triplestore`, `delete_item_in_triplestore`) which operate on a single subject URI, not whole-graph rewrites.
 
@@ -155,3 +159,41 @@ Option 1 is a strict addition: a fast path before the existing code. If it break
 Option 2 is a more invasive change to `replace_graph_in_triplestore`. The ADR's position is that we should ship Option 1, measure the residual churn, and then decide whether Option 2's complexity is still worth the remaining gain. A likely outcome is that Option 1 alone reduces churn by enough (plausibly >90%, given how infrequently most sources change) that Option 2 becomes optional.
 
 Option 3 (#389) can ship independently of both and is safe to do so before, during, or after the other work.
+
+## Amendment, 2026-12-29: links are also rebuilt after webhooks
+
+**Discussion:** [#1071](https://github.com/lucas42/lucos_arachne/issues/1071)
+
+When an item is saved in another system, a webhook adds its own facts to the triplestore within seconds. But the links that follow from them, such as every place it's in, could take up to a day, because only a full ingest worked them out.
+
+**The ingestor now also rebuilds the inferred graph after webhooks, at most once every 5 minutes.** The first change after a quiet spell causes a rebuild straight away. Any that arrive in the next 5 minutes share the one after that.
+
+**Every full ingest now rebuilds it too**, unless writing the sources' data failed. Before, it was skipped if there was nothing to write. But webhooks may already have written the day's changes, and those items' links would then have been missed.
+
+The rest of the decision stands. The whole inferred graph is still worked out each time, and Option 4 (incremental inference) is still rejected.
+
+### Why this is affordable now
+
+When this ADR was written, a rebuild deleted and rewrote the whole inferred graph. Since [#521](https://github.com/lucas42/lucos_arachne/issues/521), it only writes the links that have changed, and nothing if none have.
+
+Measured in production on 2026-12-29, with about 49,000 inferred triples, a rebuild took 2–3 seconds if no links had changed. If some had, it took about 9 seconds, plus the time to write them. During a full music scan, which sends webhooks for hours, that's about 3% of one of avalon's four cores.
+
+### Security
+
+This ADR says to look again at resource exhaustion if a rebuild can ever be triggered from outside. It now can be, but the risk is small:
+
+- Webhooks are only accepted with `lucos_loganne`'s key.
+- However many arrive, only one rebuild runs at a time, with 5 minutes between those that webhooks start.
+
+### Consequences
+
+- A new item's links usually appear within about 15 seconds, or about 5 minutes during a burst of changes. Edits, deletions and merges are covered too.
+- The ingestor uses more memory during a rebuild: about 220MB, compared with 45MB when idle.
+- A full ingest and the webhook server are separate processes that can both start a rebuild, so they need a lock between them. Without it, overlapping rebuilds could store the wrong links next to a hash that says they're right.
+- If the number of inferred triples grows a lot, rebuilds get slower, and the 5 minutes may need to be longer.
+
+### Alternatives considered
+
+- **Leaving it to the daily ingest.** It's the simplest, but new items' pages stay incomplete for up to a day.
+- **Rebuilding after every webhook.** During a full music scan, it would run almost constantly.
+- **Working links out when a page is viewed.** They'd never be out of date, but the website and the MCP server would both need it in all their queries, and those would be slower.
