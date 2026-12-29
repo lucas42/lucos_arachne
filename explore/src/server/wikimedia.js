@@ -124,28 +124,31 @@ export function createWikimediaLookup({ fetch = globalThis.fetch, now = Date.now
 
 	async function fetchImages(titles) {
 		const { query } = await get(WIKIPEDIA_API, {
-			action: 'query', prop: 'pageprops', ppprop: 'wikibase_item', redirects: '1', titles: titles.join('|'),
+			action: 'query', prop: 'pageprops', ppprop: 'wikibase_item|page_image_free', redirects: '1', titles: titles.join('|'),
 		});
 		const itemIds = new Map(); // title -> Wikidata ID
+		const mainImages = new Map(); // title -> the article's freely-licensed main image
 		for (const title of titles) {
 			const resolved = resolveTitle(query, title);
-			const id = query.pages.find(p => p.title === resolved)?.pageprops?.wikibase_item;
-			if (id) itemIds.set(title, id);
+			const props = query.pages.find(p => p.title === resolved)?.pageprops;
+			if (props?.wikibase_item) itemIds.set(title, props.wikibase_item);
+			if (props?.page_image_free) mainImages.set(title, props.page_image_free);
 		}
 
+		const { entities } = itemIds.size === 0 ? {} : await get(WIKIDATA_API, {
+			action: 'wbgetentities', props: 'claims', ids: [...new Set(itemIds.values())].join('|'),
+		});
 		const files = new Map(); // title -> Commons file names, best first
-		if (itemIds.size > 0) {
-			const { entities } = await get(WIKIDATA_API, {
-				action: 'wbgetentities', props: 'claims', ids: [...new Set(itemIds.values())].join('|'),
-			});
-			for (const [title, id] of itemIds) {
-				files.set(title, IMAGE_PROPERTIES.map(p => bestValue(entities[id], p)).filter(Boolean).map(f => `File:${f}`));
-			}
+		for (const title of titles) {
+			const names = IMAGE_PROPERTIES.map(p => bestValue(entities?.[itemIds.get(title)], p));
+			// Wikipedia picks this one itself, so it comes last
+			names.push(mainImages.get(title));
+			files.set(title, names.filter(Boolean).map(f => `File:${f}`));
 		}
 
 		const images = new Map(titles.map(t => [t, null]));
 		// One file per title each time, which keeps within the API's limit on titles
-		for (let choice = 0; choice < IMAGE_PROPERTIES.length; choice++) {
+		for (let choice = 0; choice <= IMAGE_PROPERTIES.length; choice++) {
 			const wanted = [...files].filter(([title, names]) => !images.get(title) && names[choice]);
 			if (wanted.length === 0) break;
 			const { query: fileQuery } = await get(COMMONS_API, {
