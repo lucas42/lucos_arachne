@@ -113,6 +113,47 @@ main.track-wide {
 .results {
 	padding-right: 10px;
 }
+/* Chains of containing places */
+.chains,
+.chain,
+.branches {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.chains {
+	margin: 1em 10px 1em 0;
+	line-height: 1.6;
+}
+.chain {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 0.4em;
+}
+/* Flex, so that the arrow always wraps with its place */
+.chain > li {
+	display: flex;
+	align-items: flex-start;
+	column-gap: 0.4em;
+	min-width: 0;
+}
+.chain > li::before {
+	content: "›";
+	content: "›" / ""; /* Not read aloud, where supported */
+}
+/* Nothing comes before the first place */
+.chains > li:first-child > .chain > li:first-child::before,
+.chains > li:first-child > .branches .chain > li:first-child::before {
+	content: none;
+}
+.branches {
+	margin-left: 1.5em;
+}
+.branches > li {
+	border-left: 2px solid var(--category-border, #555);
+	padding-left: 0.6em;
+	margin: 3px 0;
+}
 /* Read by screen readers, but not shown */
 .visually-hidden {
 	position: absolute;

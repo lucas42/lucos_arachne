@@ -7,11 +7,15 @@
 						<span class="predicate-count">(<%= predicate.count.toLocaleString() %>)</span>
 					<% } %>
 				</h3>
+				<% if (predicate.chains) { %>
+<%- include('chains', { chains: predicate.chains }) %>
+				<% } else { %>
 				<ul>
 					<% for (const value of predicate.values) { %>
 						<li<% if (isLyrics) { %> class="lyrics-value"<% } %>><%- include('value', { value }) %></li>
 					<% } %>
 				</ul>
+				<% } %>
 				<% if (predicate.truncated) { %>
 					<p class="see-all">
 						<a href="/explore/predicate-objects?uri=<%= encodeURIComponent(uri) %>&predicate=<%= encodeURIComponent(key) %>">See all <%= predicate.count.toLocaleString() %> &rarr;</a>
