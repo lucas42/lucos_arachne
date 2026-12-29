@@ -109,15 +109,18 @@ main.track-wide {
 	padding: 3px;
 	background-image: linear-gradient(transparent 10%, transparent 15%, rgba(0, 0, 0, 0.4) 100%);
 }
-.category-badge {
-	display: inline-block;
-	padding: 1px 6px;
-	border-radius: 3px;
-	font-size: 0.75em;
-	background-color: var(--category-background, #555);
-	border: 1px solid var(--category-border, #888);
-	color: var(--category-text, #fff);
-	vertical-align: middle;
+/* Keeps long chips off the module's border */
+.results {
+	padding-right: 10px;
+}
+/* Read by screen readers, but not shown */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 #search form {
 	margin: 20px;

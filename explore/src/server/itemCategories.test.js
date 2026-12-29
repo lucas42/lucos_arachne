@@ -48,3 +48,10 @@ test('leaves the related item in an image caption as an ordinary link', async ()
 	const html = await ejs.renderFile(view('partials/image'), { image, prefLabel: 'P', categories: new Map([['urn:a', 'Musical']]) });
 	assert.match(html, /<a href="\/explore\/item\?uri=urn%3Aa">A<\/a>/);
 });
+
+test('shows categorised search results as chips, with the category as hidden text', async () => {
+	const hits = [{ document: { id: 'urn:a', category: 'Musical' }, displayLabel: 'A' }, { document: { id: 'urn:b' }, displayLabel: 'B' }];
+	const html = await ejs.renderFile(view('search'), { hits, found: 2, page: 1, request_params: { q: 'x', per_page: 30 }, aithneOrigin: '' });
+	assert.ok(html.includes('<li><a href="/explore/item?uri=urn%3Aa" class="chip" data-category="Musical">A</a><span class="visually-hidden">, Musical</span></li>'));
+	assert.ok(html.includes('<li><a href="/explore/item?uri=urn%3Ab">B</a></li>'));
+});
