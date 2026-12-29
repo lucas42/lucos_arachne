@@ -242,12 +242,12 @@
         },
         "lucos-loganne-pythonclient": {
             "hashes": [
-                "sha256:506413c26ea59f0c795876b61272515b8c90e0a0742fcd12a874c7cddab3dc77",
-                "sha256:e07ea214f460c92ce4ec0e6544ac2838389a9824c27fe9552dec87d0d2c1d59f"
+                "sha256:3243e6cb02efee6b9c2371725dcb5239ddf3fe9d5b90d330145787532c637d97",
+                "sha256:8bb63a5294546378ed75cf2749c30bca335fdf6a075c3492667e5e44f8fe39d3"
             ],
             "index": "pypi",
             "markers": "python_version >= '3.8'",
-            "version": "==2.0.26"
+            "version": "==2.0.28"
         },
         "lucos-schedule-tracker-pythonclient": {
             "hashes": [
