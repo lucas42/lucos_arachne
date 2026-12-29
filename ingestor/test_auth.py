@@ -19,6 +19,7 @@ for mod_name in ("authorised_fetch", "triplestore", "searchindex"):
 	stub.refresh_linked_tracks = None
 	stub.delete_doc_in_searchindex = None
 	stub.update_person_docs_in_searchindex = None  # server.py now imports this from searchindex
+	stub.affects_person_docs = None
 	sys.modules[mod_name] = stub
 
 os.environ.setdefault("PORT", "8080")
