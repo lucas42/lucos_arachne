@@ -73,12 +73,12 @@ test('reduces HTML to plain text', () => {
 });
 
 // One title whose Wikidata entry has these claims, with every Commons file showable except those listed
-function claimsFetch(claims, unshowable = []) {
+function claimsFetch(claims, unshowable = [], pageprops = { wikibase_item: 'Q1' }) {
 	const requested = [];
 	const claim = (value, rank = 'normal') => ({ rank, mainsnak: { datavalue: { value } } });
 	const fetch = async url => {
 		const { host, searchParams } = new URL(url);
-		if (host === 'en.wikipedia.org') return { ok: true, json: async () => ({ query: { pages: [{ title: 'Place', pageprops: { wikibase_item: 'Q1' } }] } }) };
+		if (host === 'en.wikipedia.org') return { ok: true, json: async () => ({ query: { pages: [{ title: 'Place', pageprops }] } }) };
 		if (host === 'www.wikidata.org') return { ok: true, json: async () => ({ entities: { Q1: { claims:
 			Object.fromEntries(Object.entries(claims).map(([property, file]) => [property, [claim(file)]])),
 		} } }) };
@@ -108,4 +108,33 @@ test('moves on to the next field when a file can\'t be shown', async () => {
 	assert.strictEqual(await chosenFile(fake), 'flag.svg');
 	assert.deepStrictEqual(fake.requested, ['File:photo.jpg', 'File:map.svg', 'File:flag.svg']);
 	assert.strictEqual(await chosenFile(claimsFetch({ P18: 'photo.jpg' }, ['File:photo.jpg'])), null);
+});
+
+const withMainImage = { wikibase_item: 'Q1', page_image_free: 'main.jpg' };
+
+test('falls back to the article\'s free main image', async () => {
+	assert.strictEqual(await chosenFile(claimsFetch({}, [], withMainImage)), 'main.jpg');
+	assert.strictEqual(await chosenFile(claimsFetch(ALL_CLAIMS, ['File:photo.jpg', 'File:map.svg', 'File:flag.svg'], withMainImage)), 'main.jpg');
+});
+
+test('prefers Wikidata\'s images to the main image', async () => {
+	assert.strictEqual(await chosenFile(claimsFetch({ P41: 'flag.svg' }, [], withMainImage)), 'flag.svg');
+});
+
+test('uses the main image of an article with no Wikidata entry', async () => {
+	assert.strictEqual(await chosenFile(claimsFetch({}, [], { page_image_free: 'main.jpg' })), 'main.jpg');
+});
+
+test('no image when the main image isn\'t on Commons', async () => {
+	const { fetch } = claimsFetch({}, [], withMainImage);
+	const notOnCommons = async url => new URL(url).host === 'commons.wikimedia.org'
+		? { ok: true, json: async () => ({ query: { pages: [{ title: 'File:main.jpg', missing: true }] } }) }
+		: fetch(url);
+	assert.strictEqual(await chosenFile({ fetch: notOnCommons }), null);
+});
+
+test('never uses a non-free main image', async () => {
+	const fake = claimsFetch({}, [], { wikibase_item: 'Q1', page_image: 'fair-use.jpg' });
+	assert.strictEqual(await chosenFile(fake), null);
+	assert.deepStrictEqual(fake.requested, []);
 });
