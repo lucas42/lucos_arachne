@@ -10,7 +10,9 @@ import { sparqlProxy } from './sparqlProxy.js';
 import { createImageChooser } from './itemImage.js';
 import { createImageProxy } from './images.js';
 import { createWikimediaLookup } from './wikimedia.js';
-import { chooseTemplate, buildTrackPage } from './trackPage.js';
+import { chooseTemplate } from './templates.js';
+import { buildTrackPage } from './trackPage.js';
+import { buildEventPage } from './eventPage.js';
 import { itemCategories } from './itemCategories.js';
 import { findPrimaryUri, shouldRedirectToPrimary, filterClosurePredicates, buildClosureLinks } from './sameAsHelpers.js';
 
@@ -582,11 +584,27 @@ app.get('/item', catchErrors(async (req, res) => {
 	if (template === 'track') await expandSkolemInline(unlabelled);
 
 	const track = template === 'track' ? buildTrackPage(predicates, typeEntries, unlabelled) : null;
+
+	let event = null;
+	if (template === 'event') {
+		// Asked for directly, as the generic predicates drop anything without a label
+		const [years] = await sparqlFetch(`
+			PREFIX eolas: <https://eolas.l42.eu/ontology/>
+			PREFIX time: <http://www.w3.org/2006/time#>
+			SELECT ?start ?end WHERE {
+				OPTIONAL { VALUES ?s { ${closureValuesClause} } ?s eolas:startYear/time:year ?start }
+				OPTIONAL { VALUES ?e { ${closureValuesClause} } ?e eolas:endYear/time:year ?end }
+			}
+			LIMIT 1
+		`);
+		event = buildEventPage(predicates, typeEntries, unlabelled, { start: years?.start?.value, end: years?.end?.value }, prefLabel);
+	}
 	const image = await imagePromise;
 
 	res.render(template, {
+		event,
 		track,
-		categories: await itemCategories(track ?? predicates, sparqlFetch),
+		categories: await itemCategories(track ?? event ?? predicates, sparqlFetch),
 		uri,
 		types,
 		prefLabel,

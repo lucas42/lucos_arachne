@@ -1,0 +1,27 @@
+<html lang="en">
+<%- include('partials/head') %>	<body<% if (category) { %> data-category="<%= category %>"<% } %>>
+<%- include('partials/navigation') %>		<main class="event">
+		<a href="/explore">&lt;- Home</a>
+		<div class="module event" <% if (category) { %>data-category="<%= category %>"<% } %>>
+			<h1><%= prefLabel %></h1>
+			<div class='item-info'>
+				<p class="byline"><%= event.byline %></p>
+				<% if (event.altNames.length) { %>
+					<p>Also known as: <%= event.altNames.join(', ') %></p>
+				<% } %>
+<%- include('partials/source-links') %><%- include('partials/image') %>				<% for (const { heading, values } of event.sections) { %>
+					<h2><%= heading %></h2>
+					<ul>
+						<% for (const value of values) { %>
+							<li><%- include('partials/value', { value }) %></li>
+						<% } %>
+					</ul>
+				<% } %>
+				<% for (const [key, predicate] of Object.entries(event.other)) { %>
+<%- include('partials/predicate', { key, predicate }) %>				<% } %>
+			</div>
+		</div>
+		</main>
+		<script type="text/javascript" src="/explore/client.js"></script>
+	</body>
+</html>

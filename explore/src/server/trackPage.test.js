@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import ejs from 'ejs';
-import { chooseTemplate, buildTrackPage, formatDuration, formatDate, formatRating } from './trackPage.js';
+import { chooseTemplate } from './templates.js';
+import { buildTrackPage, formatDuration, formatDate, formatRating } from './trackPage.js';
 import { processBindings } from './processBindings.js';
 
 const MO = 'http://purl.org/ontology/mo/';
