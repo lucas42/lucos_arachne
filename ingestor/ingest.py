@@ -25,6 +25,7 @@ def run_ingest():
 	all_track_ids = set()
 	has_failures = False
 	any_changed = False
+	phase1_failed = False
 
 	# ── Phase 1: collect diffs for all live sources ──────────────────────────
 	#
@@ -71,6 +72,7 @@ def run_ingest():
 			any_changed = True
 		except Exception as e:
 			has_failures = True
+			phase1_failed = True
 			error_message = f"Phase 1 (atomic SPARQL Update) failed: {e}"
 			print(error_message, flush=True)
 			# Don't proceed with hash/searchindex updates if Phase 1 failed
@@ -119,8 +121,10 @@ def run_ingest():
 			print(error_message, flush=True)
 			updateScheduleTracker(success=False, system="lucos_arachne", job_name=system, message=error_message)
 
-	# ── Phase 2: rebuild inferred graph if any source changed ─────────────────
-	if any_changed:
+	# ── Phase 2: rebuild inferred graph ──────────────────────────────────────
+	# Runs even if nothing was written here, as webhooks may already have written
+	# changes whose links haven't been worked out yet.
+	if not phase1_failed:
 		try:
 			compute_inferences()
 			updateScheduleTracker(success=True, system="lucos_arachne", job_name="inference")
@@ -130,7 +134,7 @@ def run_ingest():
 			print(error_message, flush=True)
 			updateScheduleTracker(success=False, system="lucos_arachne", job_name="inference", message=error_message)
 	else:
-		print("Skipping inference: no source graphs changed this cycle", flush=True)
+		print("Skipping inference: Phase 1 failed", flush=True)
 		updateScheduleTracker(success=True, system="lucos_arachne", job_name="inference")
 
 	# ── Person-merge step: compute foaf:Person closures and upsert merged docs ──

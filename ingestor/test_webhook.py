@@ -19,6 +19,7 @@ _fetch_url_mock = MagicMock()
 _replace_item_mock = MagicMock()
 _delete_item_mock = MagicMock()
 _merge_items_mock = MagicMock()
+_compute_inferences_mock = MagicMock()
 _update_searchindex_mock = MagicMock()
 _refresh_linked_tracks_mock = MagicMock()
 _delete_doc_mock = MagicMock()
@@ -40,6 +41,7 @@ for mod_name, attrs in [
             "replace_item_in_triplestore": _replace_item_mock,
             "delete_item_in_triplestore": _delete_item_mock,
             "merge_items_in_triplestore": _merge_items_mock,
+            "compute_inferences": _compute_inferences_mock,
             "session": MagicMock(),
         },
     ),
@@ -681,3 +683,58 @@ def test_merged_event_triggers_person_merge():
         "targetUri": "https://contacts.l42.eu/people/new",
     })
     _update_person_docs_mock.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# Rebuilding the inferred links after webhooks
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def inference():
+    """Fresh state for the rebuild thread's mocks, with the pause between rebuilds stubbed out."""
+    _server_module._inference_needed.clear()
+    _compute_inferences_mock.reset_mock(side_effect=True)
+    with patch("server.time.sleep") as sleep:
+        yield sleep
+    _server_module._inference_needed.clear()
+
+
+@pytest.mark.parametrize("event", [
+    {"type": "placeCreated", "url": "https://eolas.l42.eu/metadata/1"},
+    {"type": "placeUpdated", "url": "https://eolas.l42.eu/metadata/1"},
+    {"type": "placeDeleted", "url": "https://eolas.l42.eu/metadata/1"},
+    {"type": "placeMerged", "sourceUri": "https://eolas.l42.eu/metadata/1", "targetUri": "https://eolas.l42.eu/metadata/2"},
+])
+def test_triplestore_write_causes_rebuild_even_if_search_index_fails(inference, event):
+    _fetch_url_mock.return_value = ("<rdf/>", "application/rdf+xml")
+    with patch.object(_server_module, "update_searchindex", side_effect=Exception("search down")), \
+            patch.object(_server_module, "delete_doc_in_searchindex", side_effect=Exception("search down")):
+        _make_request({**event, "source": "lucos_eolas"})
+    assert _server_module._inference_needed.is_set()
+
+
+def test_events_close_together_share_a_rebuild(inference):
+    _server_module._inference_needed.set()
+    _server_module._run_pending_inference()
+    inference.assert_called_once_with(300)
+    # Two more events arrive during the pause
+    _server_module._inference_needed.set()
+    _server_module._inference_needed.set()
+    _server_module._run_pending_inference()
+    assert _compute_inferences_mock.call_count == 2
+    assert not _server_module._inference_needed.is_set()
+
+
+def test_event_during_rebuild_causes_another(inference):
+    _compute_inferences_mock.side_effect = lambda: _server_module._inference_needed.set()
+    _server_module._inference_needed.set()
+    _server_module._run_pending_inference()
+    assert _server_module._inference_needed.is_set()
+
+
+def test_failed_rebuild_is_retried(inference):
+    _compute_inferences_mock.side_effect = Exception("triplestore down")
+    _server_module._inference_needed.set()
+    _server_module._run_pending_inference()
+    assert _server_module._inference_needed.is_set()
+    inference.assert_called_once_with(300)

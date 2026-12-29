@@ -1,3 +1,4 @@
+import fcntl
 import hashlib
 import os, sys
 import requests
@@ -182,7 +183,19 @@ def _add_inferred(lines, s, p, o):
 	if not (s.startswith("_:") or o.startswith("_:")):
 		lines.append(f"<{s}> <{p}> <{o}> .")
 
+_INFERENCE_LOCK_FILE = os.path.expanduser("~/inference.lock")
+
 def compute_inferences():
+	"""
+	Runs _compute_inferences() while holding a file lock, so only one rebuild runs at a
+	time.  The full ingest and the webhook server are separate processes.  Overlapping
+	rebuilds could leave the wrong links next to a hash which says they're right.
+	"""
+	with open(_INFERENCE_LOCK_FILE, "a") as lock_file:
+		fcntl.flock(lock_file, fcntl.LOCK_EX)
+		return _compute_inferences()
+
+def _compute_inferences():
 	"""
 	Computes inferred triples for owl:TransitiveProperty and owl:inverseOf declarations
 	found in the triplestore, then writes them all to urn:lucos:inferred in a single

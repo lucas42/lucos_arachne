@@ -13,6 +13,7 @@ for mod_name in ("authorised_fetch", "triplestore", "searchindex"):
 	stub.replace_item_in_triplestore = None
 	stub.delete_item_in_triplestore = None
 	stub.merge_items_in_triplestore = None
+	stub.compute_inferences = None
 	stub.session = None  # server.py now imports session from triplestore
 	stub.update_searchindex = None
 	stub.refresh_linked_tracks = None
