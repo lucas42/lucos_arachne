@@ -1,0 +1,16 @@
+				<ol class="chains">
+					<% for (const row of chains) { %>
+						<li>
+							<% if (row.places) { %>
+								<%- include('chain', { steps: row.places }) %>
+							<% } else { %>
+								<span class="visually-hidden">Splits into <%= row.branches.length %> chains:</span>
+								<ul class="branches">
+									<% for (const steps of row.branches) { %>
+										<li><%- include('chain', { steps }) %></li>
+									<% } %>
+								</ul>
+							<% } %>
+						</li>
+					<% } %>
+				</ol>
