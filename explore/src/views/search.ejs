@@ -18,7 +18,7 @@
 					const result = hits[ii];
 					const uri = result.document.id;
 				%>
-				<li<% if (result.document.category) { %> data-category="<%= result.document.category %>"<% } %>><% if (result.document.category) { %><span class="category-badge"><%= result.document.category %></span> <% } %><a href="/explore/item?uri=<%= encodeURIComponent(uri) %>"><%= result.displayLabel %></a></li>
+				<li><a href="/explore/item?uri=<%= encodeURIComponent(uri) %>"<% if (result.document.category) { %> class="chip" data-category="<%= result.document.category %>"<% } %>><%= result.displayLabel %></a><% if (result.document.category) { %><span class="visually-hidden">, <%= result.document.category %></span><% } %></li>
 				<% } %>
 			</ul>
 			<span class="count">Showing <%= hits.length %> results out of <%= found %>.  </span>
