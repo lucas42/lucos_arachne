@@ -592,9 +592,8 @@ app.get('/item', catchErrors(async (req, res) => {
 			PREFIX eolas: <https://eolas.l42.eu/ontology/>
 			PREFIX time: <http://www.w3.org/2006/time#>
 			SELECT ?start ?end WHERE {
-				VALUES ?subject { ${closureValuesClause} }
-				OPTIONAL { ?subject eolas:startYear/time:year ?start }
-				OPTIONAL { ?subject eolas:endYear/time:year ?end }
+				OPTIONAL { VALUES ?s { ${closureValuesClause} } ?s eolas:startYear/time:year ?start }
+				OPTIONAL { VALUES ?e { ${closureValuesClause} } ?e eolas:endYear/time:year ?end }
 			}
 			LIMIT 1
 		`);
