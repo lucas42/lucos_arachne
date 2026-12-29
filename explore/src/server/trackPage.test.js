@@ -95,6 +95,18 @@ test('shows no empty sections for a sparse track', async () => {
 	assert.equal(html.match(/<dl/g).length, 1); // in file details
 });
 
+test('shows byline links without chips, separated by commas', async () => {
+	const track = buildTrackPage({
+		'http://xmlns.com/foaf/0.1/maker': predicate([entity('urn:a', 'A'), entity('urn:b', 'B')]),
+		[`${MO}composer`]: predicate([entity('urn:c', 'C')]),
+	}, [TRACK]);
+	const categories = new Map(['urn:a', 'urn:b', 'urn:c'].map(uri => [uri, 'Musical']));
+	const html = await ejs.renderFile(fileURLToPath(new URL('../views/track.ejs', import.meta.url)),
+		{ uri: 'urn:t', prefLabel: 'A Song', category: null, categories, closureLinks: [], wikipediaLink: null, image: null, aithneOrigin: '', track });
+	assert.match(html, /<p class="byline">Track by <a href="[^"]*urn%3Aa">A<\/a>, <a href="[^"]*urn%3Ab">B<\/a><\/p>/);
+	assert.match(html, /class="chip" data-category="Musical">C</);
+});
+
 test('renders lyrics and comments without added whitespace', async () => {
 	const html = await render({
 		[`${MO}lyrics`]: predicate([literal('One\nTwo')]),
