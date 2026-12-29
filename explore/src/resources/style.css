@@ -8,14 +8,25 @@ body {
 /* A link to an item which has a category */
 a.chip:link,
 a.chip:visited {
-	background: var(--category-background);
-	color: var(--category-text);
-	border: 1px solid var(--category-border);
-	border-radius: 3px;
-	padding: 0 6px;
-	text-decoration: none;
+	display: inline-block;
+	max-width: 100%;
+	box-sizing: border-box;
 	overflow-wrap: anywhere;
-	box-decoration-break: clone;
+	vertical-align: top;
+	font-size: 0.8125rem;
+	line-height: 1.3846;
+	padding: 2px 6px;
+	margin: 0 0 3px 0;
+	border-radius: 3px;
+	border: 1px solid var(--category-border);
+	background-color: var(--category-background);
+	/* Only darkens behind the text, so that pale text keeps its contrast */
+	background-image: linear-gradient(to bottom, #ffffff63 0, #ffffff00 4px, #24232300 50%, #24232347 100%);
+	background-repeat: repeat-x;
+	color: var(--category-text);
+	text-shadow: 0 1px 0 rgba(0, 51, 83, 0.3);
+	box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2), inset 0 1px rgba(255, 255, 255, 0.03);
+	text-decoration: none;
 }
 /* Room between chips on neighbouring lines */
 .byline,
