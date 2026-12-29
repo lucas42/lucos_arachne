@@ -1,6 +1,6 @@
-import json, os, sys, re
+import json, os, sys, re, threading
 from rdflib import Graph, Namespace, RDF, RDFS, FOAF, SKOS, DC, Literal, URIRef
-from iris import binding_iri
+from iris import UNSAFE_IRI_PATTERN, binding_iri
 from rdflib.namespace import DCTERMS, OWL
 import typesense
 import urllib.parse
@@ -21,6 +21,22 @@ EOLAS_HAS_CATEGORY = f"{EOLAS_NS}hasCategory"
 MO_MUSIC_ARTIST = str(MO.MusicArtist)      # http://purl.org/ontology/mo/MusicArtist
 # Triplestore SPARQL endpoint (raw_arachne supports GRAPH-clause queries across all named graphs)
 TRIPLESTORE_SPARQL_URL = "http://triplestore:3030/raw_arachne/sparql"
+
+# Fields of a track document which hold the names of linked items
+_LINKED_FIELDS = {
+	"artist": FOAF.maker,
+	"album": MMM.onAlbum,
+	"composer": MO.composer,
+	"producer": MO.producer,
+	"offence": MMM.trigger,
+	"soundtrack": MMM.soundtrack,
+	"provenance": DCTERMS.source,
+}
+_NAME_BATCH_SIZE = 500
+
+# An artist and its track can arrive together on different threads.  Both are in
+# the triplestore before either takes this, so whichever goes second sees both.
+_index_lock = threading.Lock()
 
 # Namespace prefixes whose types are OWL/RDFS infrastructure, not domain content.
 # Any rdf:type whose URI starts with one of these is a meta-type and should not
@@ -103,7 +119,36 @@ def _collect_subclass_labels(graph: Graph, start_uri) -> list:
 	return labels
 
 
-def graph_to_typesense_docs(graph: Graph):
+def lookup_names(session, uris):
+	"""Return {uri: name} for those of the given URIs which have a name in the triplestore."""
+	names = {}
+	safe_uris = sorted(uri for uri in uris if not UNSAFE_IRI_PATTERN.search(uri))
+	for start in range(0, len(safe_uris), _NAME_BATCH_SIZE):
+		values = " ".join(f"<{uri}>" for uri in safe_uris[start:start + _NAME_BATCH_SIZE])
+		resp = session.post(
+			TRIPLESTORE_SPARQL_URL,
+			headers={"Accept": "application/json"},
+			data={"query": (
+				f"SELECT ?uri (MIN(STR(?label)) AS ?name) WHERE {{"
+				f" VALUES ?uri {{ {values} }}"
+				f" GRAPH ?g {{ ?uri <{SKOS.prefLabel}> ?label }}"
+				f" FILTER(LANG(?label) = \"\" || LANGMATCHES(LANG(?label), \"en\"))"
+				f"}} GROUP BY ?uri"
+			)},
+		)
+		resp.raise_for_status()
+		for binding in resp.json()["results"]["bindings"]:
+			names[binding["uri"]["value"]] = binding["name"]["value"]
+	for uri in sorted(set(uris) - names.keys()):
+		print(f"No name found for <{uri}> — leaving it out of the search index", flush=True)
+	return names
+
+
+def _linked_names(graph, subj, predicate, names):
+	return sorted(names[str(o)] for o in graph.objects(subj, predicate) if str(o) in names)
+
+
+def graph_to_typesense_docs(graph: Graph, names=None):
 	"""
 	Convert an RDFLib Graph into a list of documents
 	ready for indexing in Typesense.
@@ -214,12 +259,10 @@ def graph_to_typesense_docs(graph: Graph):
 				pass
 			break  # use the first containedIn value only
 
-		# artist: first artist name from foaf:maker search URLs (for tracks, albums, etc.).
-		for maker_uri in graph.objects(subj, FOAF.maker):
-			artist = _extract_search_url_value(str(maker_uri))
-			if artist:
-				doc["artist"] = artist
-				break
+		# artist: the names of the foaf:makers (for tracks, albums, etc.).
+		artists = _linked_names(graph, subj, FOAF.maker, names or {})
+		if artists:
+			doc["artist"] = ", ".join(artists)
 
 		# only include if we have a type and pref_label
 		if doc["type"] and doc["pref_label"]:
@@ -227,17 +270,6 @@ def graph_to_typesense_docs(graph: Graph):
 
 	return list(docs.values())
 
-
-def _extract_search_url_value(uri_str):
-	"""Extract the decoded query parameter value from a search URL like
-	https://media-metadata.l42.eu/search?p.artist=The%20Beatles -> 'The Beatles'
-	"""
-	parsed = urllib.parse.urlparse(uri_str)
-	params = urllib.parse.parse_qs(parsed.query)
-	for key, values in params.items():
-		if key.startswith("p.") and values:
-			return values[0]
-	return None
 
 def _extract_language_code(uri_str):
 	"""Extract language code from a URI like
@@ -251,7 +283,7 @@ def _parse_iso8601_duration(value_str):
 	match = re.match(r'^PT(\d+)S$', value_str)
 	return int(match.group(1)) if match else None
 
-def graph_to_track_docs(graph: Graph):
+def graph_to_track_docs(graph: Graph, names=None):
 	"""
 	Convert an RDFLib Graph into a list of track documents
 	ready for indexing in the Typesense 'tracks' collection.
@@ -275,53 +307,11 @@ def graph_to_track_docs(graph: Graph):
 		if "title" not in doc:
 			continue
 
-		# artist (foaf:maker) — search URL values
-		artists = []
-		for o in graph.objects(subj, FOAF.maker):
-			val = _extract_search_url_value(str(o))
-			if val:
-				artists.append(val)
-		if artists:
-			doc["artist"] = artists
-
-		# album (onAlbum) — look up album's skos:prefLabel
-		albums = []
-		for album_uri in graph.objects(subj, MMM.onAlbum):
-			try:
-				album_label = get_label(graph, album_uri)
-				albums.append(album_label)
-			except ValueError:
-				# Album URI not found in graph, skip it
-				pass
-		if albums:
-			doc["album"] = albums
-
-		# genre (mo:genre) — search URL values
-		genres = []
-		for o in graph.objects(subj, MO.genre):
-			val = _extract_search_url_value(str(o))
-			if val:
-				genres.append(val)
-		if genres:
-			doc["genre"] = genres
-
-		# composer (mo:composer) — search URL values
-		composers = []
-		for o in graph.objects(subj, MO.composer):
-			val = _extract_search_url_value(str(o))
-			if val:
-				composers.append(val)
-		if composers:
-			doc["composer"] = composers
-
-		# producer (mo:producer) — search URL values
-		producers = []
-		for o in graph.objects(subj, MO.producer):
-			val = _extract_search_url_value(str(o))
-			if val:
-				producers.append(val)
-		if producers:
-			doc["producer"] = producers
+		for field, predicate in _LINKED_FIELDS.items():
+			linked = _linked_names(graph, subj, predicate, names or {})
+			if linked:
+				# provenance holds a single string, the rest hold lists
+				doc[field] = linked[0] if field == "provenance" else linked
 
 		# language (mmm:trackLanguage) — extract code from URI path
 		languages = []
@@ -353,13 +343,6 @@ def graph_to_track_docs(graph: Graph):
 				doc["lyrics"] = str(o)
 				break
 
-		# provenance (dc:source) — search URL value
-		for o in graph.objects(subj, DCTERMS.source):
-			val = _extract_search_url_value(str(o))
-			if val:
-				doc["provenance"] = val
-				break
-
 		# duration (mo:duration) — parse PT{n}S to integer seconds
 		for o in graph.objects(subj, MO.duration):
 			seconds = _parse_iso8601_duration(str(o))
@@ -367,31 +350,11 @@ def graph_to_track_docs(graph: Graph):
 				doc["duration"] = seconds
 				break
 
-		# offence (custom trigger predicate) — search URL values
-		offences = []
-		for p, o in graph.predicate_objects(subj):
-			if str(p) == "https://media-api.l42.eu/ontology#trigger":
-				val = _extract_search_url_value(str(o))
-				if val:
-					offences.append(val)
-		if offences:
-			doc["offence"] = offences
-
 		# comment (schema:comment)
 		for o in graph.objects(subj, SDO.comment):
 			if isinstance(o, Literal):
 				doc["comment"] = str(o)
 				break
-
-		# soundtrack (custom soundtrack predicate) — search URL values
-		soundtracks = []
-		for p, o in graph.predicate_objects(subj):
-			if str(p) == "https://media-api.l42.eu/ontology#soundtrack":
-				val = _extract_search_url_value(str(o))
-				if val:
-					soundtracks.append(val)
-		if soundtracks:
-			doc["soundtrack"] = soundtracks
 
 		docs[doc["id"]] = doc
 
@@ -797,51 +760,58 @@ typesense_client = typesense.Client({
 })
 
 
-def _build_docs(system, content, content_type):
-	"""Returns (item_docs, track_docs) that the given system's RDF content produces."""
-	if not system.startswith("lucos_"):
-		return ([], [])
-	g = Graph()
-	g.parse(data=content, format=content_type)
-	return (graph_to_typesense_docs(g), graph_to_track_docs(g))
+def _lookup_linked_names(session, graph):
+	"""Return {uri: name} for the items which the graph's subjects link to."""
+	linked = {str(o) for predicate in _LINKED_FIELDS.values() for o in graph.objects(None, predicate) if isinstance(o, URIRef)}
+	return lookup_names(session, linked)
 
-def get_searchindex_ids(system, content, content_type):
-	"""
-	Returns (item_ids, track_ids) that update_searchindex would upsert for this content,
-	without upserting. Used for hash-skipped sources so cleanup doesn't treat them as stale.
-	"""
-	(docs, track_docs) = _build_docs(system, content, content_type)
-	return ({doc["id"] for doc in docs}, {doc["id"] for doc in track_docs})
+def _upsert(collection, docs, source):
+	"""Upsert documents into a collection, returning their IDs."""
+	if not docs:
+		return set()
+	results = typesense_client.collections[collection].documents.import_(docs, {"action": "upsert"})
+	for result in results:
+		if not result["success"]:
+			raise ValueError(f"Error returned from {collection} search index upsert: {result['error']}")
+	print(f"Upserted {len(results)} documents to {collection} collection from {source}", flush=True)
+	return {doc["id"] for doc in docs}
 
-def update_searchindex(system, content, content_type):
+def update_searchindex(session, system, content, content_type):
 	"""
 	Upserts documents into the search index from the given system's RDF content.
 	Returns a tuple of (item_ids, track_ids) that were upserted.
 	"""
-	(docs, track_docs) = _build_docs(system, content, content_type)
+	if not system.startswith("lucos_"):
+		return (set(), set())
+	g = Graph()
+	g.parse(data=content, format=content_type)
+	with _index_lock:
+		names = _lookup_linked_names(session, g)
+		(docs, track_docs) = (graph_to_typesense_docs(g, names), graph_to_track_docs(g, names))
+		if not docs:
+			print(f"No docs updated in search index, from {system}", flush=True)
+		return (_upsert("items", docs, system), _upsert("tracks", track_docs, system))
 
-	item_ids = set()
-	if len(docs) == 0:
-		print(f"No docs updated in search index, from {system}", flush=True)
-	else:
-		results = typesense_client.collections["items"].documents.import_(docs, {"action": "upsert"})
-		for result in results:
-			if not result["success"]:
-				raise ValueError(f"Error returned from search index upsert: {result['error']}")
-		print(f"Upserted {len(results)} documents to items collection from {system}")
-		item_ids = {doc["id"] for doc in docs}
-
-	# Upsert into tracks collection for track-type subjects
-	track_ids = set()
-	if len(track_docs) > 0:
-		track_results = typesense_client.collections["tracks"].documents.import_(track_docs, {"action": "upsert"})
-		for result in track_results:
-			if not result["success"]:
-				raise ValueError(f"Error returned from tracks search index upsert: {result['error']}")
-		print(f"Upserted {len(track_results)} documents to tracks collection from {system}")
-		track_ids = {doc["id"] for doc in track_docs}
-
-	return (item_ids, track_ids)
+def refresh_linked_tracks(session, uri, graph_uri):
+	"""Rebuild the tracks collection's documents for the tracks in graph_uri which link to uri."""
+	predicates = " ".join(f"<{predicate}>" for predicate in _LINKED_FIELDS.values())
+	with _index_lock:
+		resp = session.post(
+			TRIPLESTORE_SPARQL_URL,
+			headers={"Accept": "text/turtle"},
+			data={"query": (
+				f"CONSTRUCT {{ ?track ?p ?o }} WHERE {{ GRAPH <{graph_uri}> {{"
+				f" {{ SELECT DISTINCT ?track WHERE {{ VALUES ?link {{ {predicates} }} ?track ?link <{uri}> ; a <{MO.Track}> }} }}"
+				f" ?track ?p ?o }} }}"
+			)},
+		)
+		resp.raise_for_status()
+		g = Graph()
+		g.parse(data=resp.text, format="turtle")
+		if len(g) > 0:
+			# Track triples only, without the type metadata the items collection needs
+			track_docs = graph_to_track_docs(g, _lookup_linked_names(session, g))
+			_upsert("tracks", track_docs, f"tracks linking to <{uri}>")
 
 def _get_all_doc_ids(collection_name):
 	"""Export all document IDs from a Typesense collection."""

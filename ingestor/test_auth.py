@@ -15,6 +15,7 @@ for mod_name in ("authorised_fetch", "triplestore", "searchindex"):
 	stub.merge_items_in_triplestore = None
 	stub.session = None  # server.py now imports session from triplestore
 	stub.update_searchindex = None
+	stub.refresh_linked_tracks = None
 	stub.delete_doc_in_searchindex = None
 	stub.update_person_docs_in_searchindex = None  # server.py now imports this from searchindex
 	sys.modules[mod_name] = stub

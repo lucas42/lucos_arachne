@@ -8,6 +8,7 @@ import os
 os.environ.setdefault("KEY_LUCOS_ARACHNE", "test-key")
 
 import json
+import pytest
 from unittest.mock import MagicMock, patch, call
 from rdflib import Graph, Namespace, RDF, RDFS, Literal, URIRef
 from rdflib.namespace import SKOS, FOAF
@@ -15,7 +16,6 @@ from rdflib.namespace import DCTERMS
 
 import searchindex
 from searchindex import (
-    _extract_search_url_value,
     _extract_language_code,
     _parse_iso8601_duration,
     graph_to_track_docs,
@@ -35,23 +35,6 @@ BASE = Namespace("http://example.com/")
 MEDIA = Namespace("https://media-metadata.l42.eu/")
 MMM = Namespace("https://media-api.l42.eu/ontology#")
 EOLAS = Namespace("https://eolas.l42.eu/metadata/")
-
-
-# --- _extract_search_url_value ---
-
-def test_extract_search_url_value_typical():
-    url = "https://media-metadata.l42.eu/search?p.artist=The%20Beatles"
-    assert _extract_search_url_value(url) == "The Beatles"
-
-def test_extract_search_url_value_no_p_param():
-    url = "https://media-metadata.l42.eu/search?artist=The%20Beatles"
-    assert _extract_search_url_value(url) is None
-
-def test_extract_search_url_value_non_url():
-    assert _extract_search_url_value("just a plain string") is None
-
-def test_extract_search_url_value_empty_string():
-    assert _extract_search_url_value("") is None
 
 
 # --- _extract_language_code ---
@@ -136,18 +119,16 @@ def test_graph_to_track_docs_with_optional_fields():
         "http://example.com/track/3",
         "Full Track",
         **{
-            FOAF.maker: URIRef("https://media-metadata.l42.eu/search?p.artist=Radiohead"),
+            FOAF.maker: URIRef("https://media-metadata.l42.eu/artists/241"),
             MMM.onAlbum: URIRef("https://media-metadata.l42.eu/albums/1"),
             MO.duration: Literal("PT253S"),
             MMM.trackLanguage: URIRef("https://eolas.l42.eu/metadata/language/en/"),
             MO.lyrics: Literal("I'm a creep"),
         }
     )
-    # Add the album entity with its label to the graph
     album_uri = URIRef("https://media-metadata.l42.eu/albums/1")
-    g.add((album_uri, SKOS.prefLabel, Literal("OK Computer")))
 
-    docs = graph_to_track_docs(g)
+    docs = graph_to_track_docs(g, {"https://media-metadata.l42.eu/artists/241": "Radiohead", str(album_uri): "OK Computer"})
     assert len(docs) == 1
     doc = docs[0]
     assert doc["title"] == "Full Track"
@@ -158,9 +139,7 @@ def test_graph_to_track_docs_with_optional_fields():
     assert doc["lyrics"] == "I'm a creep"
 
 
-def test_graph_to_track_docs_skips_missing_album_label():
-    # If a track references an album via onAlbum, but the album entity
-    # is not in the graph, skip that album gracefully.
+def test_graph_to_track_docs_leaves_out_unnamed_items():
     g = _make_track_graph(
         "http://example.com/track/4",
         "Track with Missing Album",
@@ -173,49 +152,109 @@ def test_graph_to_track_docs_skips_missing_album_label():
     assert "album" not in docs[0]
 
 
-def test_graph_to_track_docs_populates_album_from_onAlbum_predicate():
-    # Verify that album field is populated by looking up album entity's skos:prefLabel
-    g = _make_track_graph(
-        "http://example.com/track/5",
-        "Album Test Track",
-        **{
-            MMM.onAlbum: URIRef("https://media-metadata.l42.eu/albums/1"),
-        }
-    )
-    # Add album entity with its label
-    album_uri = URIRef("https://media-metadata.l42.eu/albums/1")
-    g.add((album_uri, SKOS.prefLabel, Literal("Test Album")))
+def test_graph_to_track_docs_fills_every_linked_field_from_names():
+    # The track's own data has no names in it, as happens with a webhook
+    links = {
+        FOAF.maker: "https://media-metadata.l42.eu/artists/241",
+        MMM.onAlbum: "https://media-metadata.l42.eu/albums/1",
+        MO.composer: "https://eolas.l42.eu/metadata/person/1/",
+        MO.producer: "https://eolas.l42.eu/metadata/person/2/",
+        MMM.trigger: "https://eolas.l42.eu/metadata/offence/1/",
+        MMM.soundtrack: "https://eolas.l42.eu/metadata/creativework/1/",
+        DCTERMS.source: "https://eolas.l42.eu/metadata/source/1/",
+    }
+    g = _make_track_graph("http://example.com/track/5", "Linked Track")
+    for predicate, uri in links.items():
+        g.add((URIRef("http://example.com/track/5"), predicate, URIRef(uri)))
+    names = {uri: f"Name of {uri}" for uri in links.values()}
 
-    docs = graph_to_track_docs(g)
-    assert len(docs) == 1
-    assert docs[0]["album"] == ["Test Album"]
+    doc = graph_to_track_docs(g, names)[0]
 
-
-def test_graph_to_track_docs_multiple_albums():
-    # Verify that multiple album references are all populated correctly
-    g = _make_track_graph(
-        "http://example.com/track/6",
-        "Multi-Album Track",
-        **{
-            MMM.onAlbum: URIRef("https://media-metadata.l42.eu/albums/1"),
-        }
-    )
-    # Add second album reference (though this is unusual, test for robustness)
-    track_uri = URIRef("http://example.com/track/6")
-    g.add((track_uri, MMM.onAlbum, URIRef("https://media-metadata.l42.eu/albums/2")))
-
-    # Add album entities
-    g.add((URIRef("https://media-metadata.l42.eu/albums/1"), SKOS.prefLabel, Literal("Album One")))
-    g.add((URIRef("https://media-metadata.l42.eu/albums/2"), SKOS.prefLabel, Literal("Album Two")))
-
-    docs = graph_to_track_docs(g)
-    assert len(docs) == 1
-    assert set(docs[0]["album"]) == {"Album One", "Album Two"}
+    for field, predicate in searchindex._LINKED_FIELDS.items():
+        expected = names[links[predicate]]
+        assert doc[field] == (expected if field == "provenance" else [expected])
 
 
-# ---------------------------------------------------------------------------
-# get_label — label lookup (local graph only, no triplestore fallback)
-# ---------------------------------------------------------------------------
+def test_graph_to_track_docs_sorts_names():
+    g = _make_track_graph("http://example.com/track/6", "Multi-Album Track")
+    for number in ["1", "2"]:
+        g.add((URIRef("http://example.com/track/6"), MMM.onAlbum, MEDIA[f"albums/{number}"]))
+    names = {str(MEDIA["albums/1"]): "Zebra", str(MEDIA["albums/2"]): "Aardvark"}
+
+    assert graph_to_track_docs(g, names)[0]["album"] == ["Aardvark", "Zebra"]
+
+
+# --- lookup_names / update_searchindex / refresh_linked_tracks ---
+
+def _name_session(names, turtle=""):
+    """A triplestore session which answers name lookups from `names` and CONSTRUCTs with `turtle`."""
+    def post(url, headers=None, data=None):
+        resp = MagicMock()
+        resp.text = turtle
+        resp.json.return_value = {"results": {"bindings": [
+            {"uri": {"value": uri}, "name": {"value": name}}
+            for uri, name in names.items() if f"<{uri}>" in data["query"]
+        ]}}
+        return resp
+    session = MagicMock()
+    session.post.side_effect = post
+    return session
+
+
+def test_lookup_names_batches_large_sets():
+    names = {str(MEDIA[f"artists/{i}"]): f"Artist {i}" for i in range(501)}
+    session = _name_session(names)
+
+    assert searchindex.lookup_names(session, set(names)) == names
+    assert session.post.call_count == 2
+
+
+def test_lookup_names_logs_items_with_no_name(capsys):
+    uri = "https://media-metadata.l42.eu/artists/999"
+
+    assert searchindex.lookup_names(_name_session({}), {uri}) == {}
+    assert uri in capsys.readouterr().out
+
+
+_LINKED_TRACK_TTL = """
+<https://media-metadata.l42.eu/tracks/1> a <http://purl.org/ontology/mo/Track> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "Linked Track" ;
+    <http://xmlns.com/foaf/0.1/maker> <https://media-metadata.l42.eu/artists/241> .
+"""
+
+
+_TRACK_TYPE_TTL = """
+<http://purl.org/ontology/mo/Track> <http://www.w3.org/2004/02/skos/core#prefLabel> "Track" ;
+    <https://eolas.l42.eu/ontology/hasCategory> <https://eolas.l42.eu/ontology/Music> .
+<https://eolas.l42.eu/ontology/Music> <http://www.w3.org/2004/02/skos/core#prefLabel> "Music" .
+"""
+
+
+def test_update_searchindex_upserts_nothing_when_lookup_fails():
+    session = MagicMock()
+    session.post.return_value.raise_for_status.side_effect = Exception("triplestore down")
+    with patch.object(searchindex, "typesense_client") as client:
+        with pytest.raises(Exception, match="triplestore down"):
+            searchindex.update_searchindex(session, "lucos_test", _LINKED_TRACK_TTL + _TRACK_TYPE_TTL, "text/turtle")
+    client.collections.__getitem__.assert_not_called()
+
+
+def test_refresh_linked_tracks_upserts_linking_tracks():
+    artist = "https://media-metadata.l42.eu/artists/241"
+    session = _name_session({artist: "Radiohead"}, turtle=_LINKED_TRACK_TTL)
+    with patch.object(searchindex, "typesense_client") as client:
+        client.collections["tracks"].documents.import_.return_value = [{"success": True}]
+        searchindex.refresh_linked_tracks(session, artist, "https://media-api.l42.eu/v2/export")
+    client.collections.__getitem__.assert_called_with("tracks")
+    docs = client.collections["tracks"].documents.import_.call_args.args[0]
+    assert [doc["artist"] for doc in docs] == [["Radiohead"]]
+
+
+def test_refresh_linked_tracks_does_nothing_without_linking_tracks():
+    with patch.object(searchindex, "typesense_client") as client:
+        searchindex.refresh_linked_tracks(_name_session({}), "https://eolas.l42.eu/metadata/person/1/", "https://media-api.l42.eu/v2/export")
+    client.collections.__getitem__.assert_not_called()
+
 
 def test_get_label_finds_skos_prefLabel_in_local_graph():
     """skos:prefLabel in local graph is returned."""
@@ -475,34 +514,21 @@ def test_graph_to_typesense_docs_contained_in_absent_when_target_has_no_label():
     assert "contained_in" not in somewhere
 
 
-def test_graph_to_typesense_docs_artist_populated_from_foaf_maker():
-    """artist field is set from the foaf:maker search URL for items with a maker."""
-    g = _make_track_graph(
-        "http://example.com/track/yesterday",
+def test_graph_to_typesense_docs_artist_joins_all_artist_names():
+    g = _make_item_graph(
+        "https://media-metadata.l42.eu/tracks/1",
+        "http://purl.org/ontology/mo/Track",
+        "Track",
         "Yesterday",
-        **{FOAF.maker: URIRef("https://media-metadata.l42.eu/search?p.artist=The%20Beatles")},
     )
-    docs = graph_to_track_docs(g)  # this adds to tracks collection
-    # For the items collection, we test graph_to_typesense_docs separately
-    # Need a proper items-compatible graph (not mo:Track which gets skipped by items indexer
-    # if its type is in IGNORE_TYPES — but mo:Track is not in IGNORE_TYPES so it IS indexed)
-    # Re-build using graph_to_typesense_docs on the same graph
-    # First add type metadata required by graph_to_typesense_docs
-    from rdflib import URIRef as U
-    MO_LOCAL = Namespace("http://purl.org/ontology/mo/")
-    g2 = Graph()
-    subj = URIRef("http://example.com/track/yesterday")
-    track_type = MO_LOCAL.Track
-    cat_uri = URIRef("https://eolas.l42.eu/ontology/Music")
-    g2.add((subj, RDF.type, track_type))
-    g2.add((subj, SKOS.prefLabel, Literal("Yesterday")))
-    g2.add((subj, FOAF.maker, URIRef("https://media-metadata.l42.eu/search?p.artist=The%20Beatles")))
-    g2.add((track_type, SKOS.prefLabel, Literal("Track")))
-    g2.add((track_type, EOLAS_NS.hasCategory, cat_uri))
-    g2.add((cat_uri, SKOS.prefLabel, Literal("Music")))
-    docs2 = graph_to_typesense_docs(g2)
-    assert len(docs2) == 1
-    assert docs2[0]["artist"] == "The Beatles"
+    for number in ["241", "242"]:
+        g.add((MEDIA["tracks/1"], FOAF.maker, MEDIA[f"artists/{number}"]))
+    names = {str(MEDIA["artists/241"]): "Wings", str(MEDIA["artists/242"]): "The Beatles"}
+
+    docs = graph_to_typesense_docs(g, names)
+
+    doc = next(d for d in docs if d["pref_label"] == "Yesterday")
+    assert doc["artist"] == "The Beatles, Wings"
 
 
 def test_graph_to_typesense_docs_artist_absent_when_no_foaf_maker():
@@ -1585,34 +1611,6 @@ def test_query_person_type_category_returns_none_when_only_non_english():
 
 
 # --- get_searchindex_ids ---
-
-_ID_TEST_TTL = """
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
-@prefix eolas: <https://eolas.l42.eu/ontology/> .
-<http://example.com/Thing> skos:prefLabel "Thing" ; eolas:hasCategory <http://example.com/Cat> .
-<http://example.com/Cat> skos:prefLabel "Category" .
-<http://example.com/thing1> a <http://example.com/Thing> ; skos:prefLabel "Thing one" .
-<http://example.com/thing2> a <http://example.com/Thing> ; skos:prefLabel "Thing two" .
-"""
-
-
-def test_get_searchindex_ids_matches_update_searchindex_without_upserting():
-    """IDs from get_searchindex_ids equal those update_searchindex upserts, and nothing is written."""
-    with patch.object(searchindex, "typesense_client") as client:
-        client.collections["items"].documents.import_.return_value = [{"success": True}] * 10
-        client.collections["tracks"].documents.import_.return_value = [{"success": True}] * 10
-        upserted = searchindex.update_searchindex("lucos_test", _ID_TEST_TTL, "text/turtle")
-        client.reset_mock()
-        ids = searchindex.get_searchindex_ids("lucos_test", _ID_TEST_TTL, "text/turtle")
-        assert client.mock_calls == []
-    assert ids == upserted
-    assert len(ids[0]) > 0
-
-
-def test_get_searchindex_ids_empty_for_non_lucos_system():
-    assert searchindex.get_searchindex_ids("other_system", _ID_TEST_TTL, "text/turtle") == (set(), set())
-
 
 def test_person_closures_leave_out_values_which_are_not_safe_iris():
     hostile = "https://example.com/x> } SERVICE <https://example.com/> {"
