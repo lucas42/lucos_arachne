@@ -10,7 +10,7 @@ os.environ.setdefault("KEY_LUCOS_ARACHNE", "test-key")
 import json
 import pytest
 from unittest.mock import MagicMock, patch, call
-from rdflib import Graph, Namespace, RDF, RDFS, Literal, URIRef
+from rdflib import Dataset, Graph, Namespace, RDF, RDFS, Literal, URIRef
 from rdflib.namespace import SKOS, FOAF
 from rdflib.namespace import DCTERMS
 
@@ -26,6 +26,7 @@ from searchindex import (
     _find_primary_uri,
     _collect_subclass_labels,
     compute_person_closures,
+    affects_person_docs,
     update_person_docs_in_searchindex,
     _query_person_type_category,
 )
@@ -1622,3 +1623,78 @@ def test_person_closures_leave_out_values_which_are_not_safe_iris():
         contacts_subjects=[],
     )
     assert compute_person_closures(session, "https://contacts.l42.eu/people/all") == [(good, [], False, None)]
+
+
+# ---------------------------------------------------------------------------
+# Person queries against a real SPARQL engine
+# ---------------------------------------------------------------------------
+
+def _dataset_session(graphs: dict) -> MagicMock:
+    """A session which runs the queries it's sent against an in-memory dataset of {graph_uri: turtle}."""
+    dataset = Dataset()
+    for graph_uri, turtle in graphs.items():
+        dataset.graph(URIRef(graph_uri)).parse(data=turtle, format="turtle")
+
+    def post(url, headers, data):
+        resp = MagicMock()
+        resp.json.return_value = json.loads(dataset.query(data["query"]).serialize(format="json"))
+        return resp
+
+    session = MagicMock()
+    session.post.side_effect = post
+    return session
+
+
+OTHER_ARTIST_URI = "https://media-metadata.l42.eu/artists/230"
+ALBUM_URI = "https://media-metadata.l42.eu/albums/1"
+PLACE_URI = "https://eolas.l42.eu/metadata/place/1/"
+
+
+def _people_graphs(linked: bool) -> dict:
+    link = f"<{CONTACT_URI}> owl:sameAs <{EOLAS_URI}> ." if linked else ""
+    prefixes = "@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix foaf: <http://xmlns.com/foaf/0.1/> . @prefix mo: <http://purl.org/ontology/mo/> . "
+    return {
+        CONTACTS_GRAPH: prefixes + f"<{CONTACT_URI}> a foaf:Person . {link}",
+        "https://eolas.l42.eu/metadata/all/data/": prefixes + f"<{EOLAS_URI}> a foaf:Person . <{PLACE_URI}> owl:sameAs <http://dbpedia.org/resource/Place> .",
+        "https://media-api.l42.eu/v2/export": prefixes + f"<{ARTIST_URI}> a mo:MusicArtist ; owl:sameAs <{EOLAS_URI}> . <{OTHER_ARTIST_URI}> a mo:MusicArtist . <{ALBUM_URI}> a mo:Record .",
+        # Still holds the reverse of a link which has since been removed
+        "urn:lucos:inferred": prefixes + f"<{EOLAS_URI}> owl:sameAs <{CONTACT_URI}> .",
+    }
+
+
+@pytest.mark.parametrize("uri, expected", [
+    (CONTACT_URI, True),
+    (EOLAS_URI, True),
+    (ARTIST_URI, True),
+    (OTHER_ARTIST_URI, False),
+    (ALBUM_URI, False),
+    (PLACE_URI, False),
+    ("https://media-metadata.l42.eu/tracks/1", False),
+])
+def test_affects_person_docs(uri, expected):
+    assert affects_person_docs(_dataset_session(_people_graphs(linked=True)), [uri]) is expected
+
+
+def test_affects_person_docs_if_any_uri_does():
+    session = _dataset_session(_people_graphs(linked=True))
+    assert affects_person_docs(session, [ALBUM_URI, CONTACT_URI]) is True
+
+
+def test_compute_person_closures_unlinked_contact_despite_stale_inferred_link():
+    closures = compute_person_closures(_dataset_session(_people_graphs(linked=False)), CONTACTS_GRAPH)
+    assert sorted((primary, secondary) for primary, secondary, _, _ in closures) == sorted([
+        (CONTACT_URI, []),
+        (min(ARTIST_URI, EOLAS_URI), [max(ARTIST_URI, EOLAS_URI)]),
+    ])
+
+
+def test_compute_person_closures_linked_contact():
+    closures = compute_person_closures(_dataset_session(_people_graphs(linked=True)), CONTACTS_GRAPH)
+    assert len(closures) == 1
+
+
+def test_delete_doc_ignores_missing_documents_in_both_collections():
+    """A linked contact has no items document of its own."""
+    with patch.object(searchindex, "typesense_client") as client:
+        client.collections.__getitem__.return_value.documents.__getitem__.return_value.delete.side_effect = searchindex.typesense.exceptions.ObjectNotFound()
+        searchindex.delete_doc_in_searchindex("lucos_contacts", CONTACT_URI)

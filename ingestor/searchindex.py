@@ -401,6 +401,23 @@ def _find_primary_uri(uris: set, pref_id_pairs: dict) -> str:
 	return current
 
 
+def affects_person_docs(session, uris):
+	"""Return True if any of the given URIs is a person, or an artist with an owl:sameAs link."""
+	values = " ".join(f"<{uri}>" for uri in uris)
+	resp = session.post(
+		TRIPLESTORE_SPARQL_URL,
+		headers={"Accept": "application/json"},
+		data={"query": (
+			f"ASK {{ VALUES ?uri {{ {values} }}"
+			f" {{ GRAPH ?g {{ ?uri a <{FOAF_PERSON}> }} }}"
+			f" UNION {{ GRAPH ?g2 {{ ?uri a <{MO_MUSIC_ARTIST}> }} GRAPH ?g3 {{ ?uri <{OWL_SAME_AS}> ?person }} }}"
+			f"}}"
+		)},
+	)
+	resp.raise_for_status()
+	return resp.json()["boolean"]
+
+
 def compute_person_closures(session, contacts_graph_uri: str) -> list:
 	"""
 	Query the triplestore for all foaf:Person and linked mo:MusicArtist URIs, compute
@@ -439,17 +456,15 @@ def compute_person_closures(session, contacts_graph_uri: str) -> list:
 
 	# 2. Get all owl:sameAs triples where the subject is a foaf:Person OR a
 	# mo:MusicArtist (ADR-0009 identity link: media Artist owl:sameAs eolas Person).
-	# For Person↔Person links: both symmetric directions are present in the triplestore
-	# via compute_inferences(), so no manual symmetry handling is needed.
-	# For Artist→Person links: only the artist-as-subject direction passes the
-	# b ∈ all_persons filter; the symmetric Person-as-subject direction is filtered
-	# out.  Reverse edges are added explicitly when building the adjacency map below.
+	# The inferred graph is left out, as it keeps the reverse of a removed link until
+	# the next rebuild.  Reverse edges are added when building the adjacency map below.
 	resp = session.post(
 		TRIPLESTORE_SPARQL_URL,
 		headers={"Accept": "application/json"},
 		data={"query": (
 			f"SELECT DISTINCT ?a ?b WHERE {{"
 			f" GRAPH ?g {{ ?a <{OWL_SAME_AS}> ?b }}"
+			f" FILTER(?g != <urn:lucos:inferred>)"
 			f" {{ GRAPH ?g2 {{ ?a a <{FOAF_PERSON}> }} }}"
 			f" UNION {{ GRAPH ?g3 {{ ?a a <{MO_MUSIC_ARTIST}> }} }}"
 			f"}}"
@@ -470,13 +485,12 @@ def compute_person_closures(session, contacts_graph_uri: str) -> list:
 	all_merge_uris = all_persons | all_agents
 
 	# 3. Build adjacency map for BFS (bidirectional edges).
-	# For Artist→Person pairs only one direction comes back from SPARQL (see above),
-	# so we add the reverse edge explicitly to ensure the BFS can reach the artist
-	# when starting from the Person side.
+	# Only the asserted direction comes back from SPARQL, so add the reverse edge
+	# too, to ensure the BFS can reach each end from the other.
 	adjacency = {u: set() for u in all_merge_uris}
 	for a, b in same_as_pairs:
 		adjacency.setdefault(a, set()).add(b)
-		adjacency.setdefault(b, set()).add(a)  # explicit reverse for Artist→Person pairs
+		adjacency.setdefault(b, set()).add(a)
 
 	# 4. Compute connected components (closures) via BFS
 	visited = set()
@@ -638,6 +652,12 @@ def _query_person_labels_batch(session, uris: set) -> dict:
 
 
 def update_person_docs_in_searchindex(session, contacts_graph_uri: str) -> set:
+	"""Rebuild the Person docs, one run at a time so an older run can't finish last."""
+	with _index_lock:
+		return _update_person_docs(session, contacts_graph_uri)
+
+
+def _update_person_docs(session, contacts_graph_uri: str) -> set:
 	"""
 	Compute foaf:Person closures from the triplestore, upsert one merged search-index
 	document per closure, delete secondary-URI docs from the index, and return the
@@ -860,10 +880,9 @@ def delete_doc_in_searchindex(system, doc_id):
 
 	# Typesense library doesn't do escaping when it's needed.
 	escaped_id = urllib.parse.quote_plus(doc_id)
-	typesense_client.collections["items"].documents[escaped_id].delete()
-
-	# Also try to delete from the tracks collection (may not exist there)
-	try:
-		typesense_client.collections["tracks"].documents[escaped_id].delete()
-	except typesense.exceptions.ObjectNotFound:
-		pass
+	# It may not exist in either collection, eg a linked contact has no items document of its own
+	for collection in ("items", "tracks"):
+		try:
+			typesense_client.collections[collection].documents[escaped_id].delete()
+		except typesense.exceptions.ObjectNotFound:
+			pass

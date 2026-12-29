@@ -25,6 +25,7 @@ _refresh_linked_tracks_mock = MagicMock()
 _delete_doc_mock = MagicMock()
 
 _update_person_docs_mock = MagicMock()
+_affects_person_docs_mock = MagicMock(return_value=True)
 
 _live_systems = {
     "lucos_media_metadata_api": "https://media-api.l42.eu/v2/export",
@@ -52,6 +53,7 @@ for mod_name, attrs in [
             "refresh_linked_tracks": _refresh_linked_tracks_mock,
             "delete_doc_in_searchindex": _delete_doc_mock,
             "update_person_docs_in_searchindex": _update_person_docs_mock,
+            "affects_person_docs": _affects_person_docs_mock,
         },
     ),
 ]:
@@ -134,6 +136,7 @@ def _make_request(body: dict, path: str = "/webhook", auth: str | None = "Bearer
     _refresh_linked_tracks_mock.reset_mock()
     _delete_doc_mock.reset_mock()
     _update_person_docs_mock.reset_mock()
+    _affects_person_docs_mock.reset_mock()
 
     handler.webhookController()
 
@@ -662,14 +665,52 @@ def test_created_event_triggers_person_merge():
     _update_person_docs_mock.assert_called_once()
 
 
-def test_deleted_event_does_not_trigger_person_merge():
-    """Delete events do not call update_person_docs_in_searchindex."""
+def test_deleted_event_triggers_person_merge():
+    """Deleting a person leaves the rest of their closure needing new docs."""
     _make_request({
         "type": "contactDeleted",
         "source": "lucos_contacts",
         "url": "https://contacts.l42.eu/people/44",
     })
-    _update_person_docs_mock.assert_not_called()
+    _update_person_docs_mock.assert_called_once()
+
+
+ITEM_EVENTS = [
+    {"type": "albumCreated", "source": "lucos_media_metadata_api", "url": "https://media-metadata.l42.eu/albums/1"},
+    {"type": "albumUpdated", "source": "lucos_media_metadata_api", "url": "https://media-metadata.l42.eu/albums/1"},
+    {"type": "itemDeleted", "source": "lucos_eolas", "url": "https://eolas.l42.eu/metadata/place/1/"},
+    {"type": "itemMerged", "source": "lucos_eolas", "sourceUri": "https://eolas.l42.eu/metadata/place/1/", "targetUri": "https://eolas.l42.eu/metadata/place/2/"},
+]
+
+
+@pytest.mark.parametrize("event", ITEM_EVENTS)
+@pytest.mark.parametrize("answers, runs", [([False, False], False), ([True], True), ([False, True], True)])
+def test_person_merge_runs_only_if_a_person_is_affected_before_or_after(event, answers, runs):
+    """The step runs if the items were, or now are, part of a person doc."""
+    _fetch_url_mock.return_value = ("<rdf/>", "application/rdf+xml")
+    _affects_person_docs_mock.side_effect = answers
+    try:
+        _make_request(dict(event))
+    finally:
+        _affects_person_docs_mock.side_effect = None
+    assert _update_person_docs_mock.call_count == int(runs)
+    uris = [event[field] for field in ("url", "sourceUri", "targetUri") if field in event]
+    for call in _affects_person_docs_mock.call_args_list:
+        assert call[0][1] == uris
+
+
+def test_person_check_happens_before_the_first_write():
+    """An unlinked artist only shows as linked before the triplestore changes."""
+    order = []
+    _fetch_url_mock.return_value = ("<rdf/>", "application/rdf+xml")
+    _affects_person_docs_mock.side_effect = lambda *args: order.append("check") or True
+    _replace_item_mock.side_effect = lambda *args: order.append("write")
+    try:
+        _make_request({"type": "artistUpdated", "source": "lucos_media_metadata_api", "url": "https://media-metadata.l42.eu/artists/1"})
+    finally:
+        _affects_person_docs_mock.side_effect = None
+        _replace_item_mock.side_effect = None
+    assert order == ["check", "write"]
 
 
 def test_merged_event_triggers_person_merge():

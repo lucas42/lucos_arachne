@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from authorised_fetch import fetch_url
 from origins import is_webhook_origin
 from triplestore import live_systems, replace_item_in_triplestore, delete_item_in_triplestore, merge_items_in_triplestore, compute_inferences, session as triplestore_session
-from searchindex import update_searchindex, refresh_linked_tracks, delete_doc_in_searchindex, update_person_docs_in_searchindex
+from searchindex import update_searchindex, refresh_linked_tracks, delete_doc_in_searchindex, update_person_docs_in_searchindex, affects_person_docs
 
 if not os.environ.get("PORT"):
 	sys.exit("\033[91mPORT not set\033[0m")
@@ -59,26 +59,34 @@ def _inference_loop():
 		_run_pending_inference()
 
 
+def _update_person_docs_if_affected(affected_before, uris):
+	"""Rebuild the merged Person docs, if any of uris was or now is part of one."""
+	if affected_before or affects_person_docs(triplestore_session, uris):
+		update_person_docs_in_searchindex(triplestore_session, live_systems.get("lucos_contacts", ""))
+
+
 def _process_event(event):
 	"""Process a validated webhook event. Runs in a thread pool worker."""
 	try:
 		event_type = event["type"]
 		if event_type.endswith("Created") or event_type.endswith("Added") or event_type.endswith("Updated") or event_type.endswith("Linked") or event_type.endswith("Unlinked"):
 			(content, content_type) = fetch_url(event["source"], event["url"])
+			# Checked before and after, as an unlinked artist only shows as linked beforehand
+			person_affected = affects_person_docs(triplestore_session, [event["url"]])
 			replace_item_in_triplestore(event["url"], live_systems[event["source"]], content, content_type)
 			_inference_needed.set()
 			update_searchindex(triplestore_session, event["source"], content, content_type)
 			refresh_linked_tracks(triplestore_session, event["url"], live_systems["lucos_media_metadata_api"])
-			# Re-compute foaf:Person closures so that e.g. a contactLinked event whose
-			# new RDF includes owl:sameAs produces a merged doc and removes any
-			# previously-standalone eolas Person doc.
-			contacts_graph_uri = live_systems.get("lucos_contacts", "")
-			update_person_docs_in_searchindex(triplestore_session, contacts_graph_uri)
+			_update_person_docs_if_affected(person_affected, [event["url"]])
 		elif event_type.endswith("Deleted"):
+			person_affected = affects_person_docs(triplestore_session, [event["url"]])
 			delete_item_in_triplestore(event["url"], live_systems[event["source"]])
 			_inference_needed.set()
 			delete_doc_in_searchindex(event["source"], event["url"])
+			_update_person_docs_if_affected(person_affected, [event["url"]])
 		elif event_type.endswith("Merged"):
+			uris = [event["sourceUri"], event["targetUri"]]
+			person_affected = affects_person_docs(triplestore_session, uris)
 			merge_items_in_triplestore(event["sourceUri"], event["targetUri"], live_systems[event["source"]])
 			_inference_needed.set()
 			delete_doc_in_searchindex(event["source"], event["sourceUri"])
@@ -87,10 +95,7 @@ def _process_event(event):
 			_inference_needed.set()
 			update_searchindex(triplestore_session, event["source"], content, content_type)
 			refresh_linked_tracks(triplestore_session, event["targetUri"], live_systems["lucos_media_metadata_api"])
-			# Re-compute Person closures — merging two contacts changes the sameAs
-			# topology and can leave stale sourceUri entries in secondary_uris.
-			contacts_graph_uri = live_systems.get("lucos_contacts", "")
-			update_person_docs_in_searchindex(triplestore_session, contacts_graph_uri)
+			_update_person_docs_if_affected(person_affected, uris)
 	except Exception:
 		traceback.print_exc()
 		_increment_failure()
