@@ -19,6 +19,7 @@ a.chip:visited {
 }
 /* Room between chips on neighbouring lines */
 .byline,
+.facts dt,
 .facts dd,
 li:has(> a.chip) {
 	line-height: 1.6;
