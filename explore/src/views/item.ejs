@@ -1,6 +1,8 @@
 <html lang="en">
 <%- include('partials/head') %>	<body>
-<%- include('partials/navigation') %>		<div class="module" <% if (category) { %>data-category="<%= category %>"<% } %>>
+<%- include('partials/navigation') %>		<main>
+		<a href="/explore">&lt;- Home</a>
+		<div class="module" <% if (category) { %>data-category="<%= category %>"<% } %>>
 			<h2>Data about "<%= prefLabel %>"</h2>
 			<div class='item-info'>
 <%- include('partials/source-links') %><%- include('partials/image') %>				<h3 class="predicate-label">Type</h3>
@@ -17,6 +19,7 @@
 <%- include('partials/predicate', { key, predicate }) %>				<% } %>
 			</div>
 		</div>
+		</main>
 		<script type="text/javascript" src="/explore/client.js"></script>
 	</body>
 </html>

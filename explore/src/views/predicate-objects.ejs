@@ -9,6 +9,7 @@
 	</head>
 	<body>
 		<lucos-navbar bg-colour="#02666d" aithne-origin="<%= aithneOrigin %>">Predicate Objects</lucos-navbar>
+		<main>
 		<a href="/explore/item?uri=<%= encodeURIComponent(uri) %>">&lt;- <%= subjectLabel %></a>
 		<div class="module">
 			<h2><%= predicateLabel %> (<%= totalCount.toLocaleString() %>)</h2>
@@ -40,6 +41,7 @@
 				<p>No items found.</p>
 			<% } %>
 		</div>
+		</main>
 		<script type="text/javascript" src="/explore/client.js"></script>
 	</body>
 </html>

@@ -1,32 +1,42 @@
 <html lang="en">
 <%- include('partials/head') %>	<body>
-<%- include('partials/navigation') %>		<div class="module track" <% if (category) { %>data-category="<%= category %>"<% } %>>
+<%- include('partials/navigation') %>		<main class="<%= track.hasWords ? 'track-wide' : 'track-narrow' %>">
+		<a href="/explore">&lt;- Home</a>
+		<div class="module track" <% if (category) { %>data-category="<%= category %>"<% } %>>
 			<h1><%= prefLabel %></h1>
 			<div class='item-info'>
 				<p class="byline">Track<% if (track.artists.length) { %> by <%- include('partials/values', { values: track.artists }) %><% } %><% if (track.albums.length) { %> ·&nbsp;from <%- include('partials/values', { values: track.albums }) %><% } %><% if (track.years.length) { %> ·&nbsp;<%- include('partials/values', { values: track.years }) %><% } %></p>
-<%- include('partials/source-links') %><%- include('partials/image') %>				<% if (track.facts.length) { %>
-					<dl class="facts">
-						<% for (const { label, values } of track.facts) { %>
-							<dt><%= label %></dt>
-							<dd><%- include('partials/values', { values }) %></dd>
+				<div class="track-columns<% if (track.hasWords) { %> has-words<% } %>">
+					<div class="track-facts">
+<%- include('partials/source-links') %><%- include('partials/image') %>				<% if (track.facts.length || track.comments.length) { %>
+							<dl class="facts">
+								<% for (const { label, values } of track.facts) { %>
+									<dt><%= label %></dt>
+									<dd><%- include('partials/values', { values }) %></dd>
+								<% } %>
+								<% if (track.comments.length) { %>
+									<dt>Comment</dt>
+									<dd><% for (const value of track.comments) { %><p class="prewrap"><%- include('partials/value', { value }) %></p><% } %></dd>
+								<% } %>
+							</dl>
 						<% } %>
-					</dl>
-				<% } %>
-				<% if (track.comments.length) { %>
-					<h2>Comment</h2>
-					<% for (const value of track.comments) { %>
-						<p class="prewrap"><%- include('partials/value', { value }) %></p>
+					</div>
+					<% if (track.hasWords) { %>
+						<div class="track-words">
+							<% if (track.warnings.length) { %>
+								<p>Content warning: <%- include('partials/values', { values: track.warnings }) %></p>
+							<% } %>
+							<% if (track.lyrics.length) { %>
+								<section class="lyrics">
+									<h2>Lyrics</h2>
+									<% for (const value of track.lyrics) { %>
+										<div class="prewrap"<% if (track.lyricsLang) { %> lang="<%= track.lyricsLang %>"<% } %>><%- include('partials/value', { value }) %></div>
+									<% } %>
+								</section>
+							<% } %>
+						</div>
 					<% } %>
-				<% } %>
-				<% if (track.warnings.length) { %>
-					<p>Content warning: <%- include('partials/values', { values: track.warnings }) %></p>
-				<% } %>
-				<% if (track.lyrics.length) { %>
-					<h2>Lyrics</h2>
-					<% for (const value of track.lyrics) { %>
-						<div class="prewrap"<% if (track.lyricsLang) { %> lang="<%= track.lyricsLang %>"<% } %>><%- include('partials/value', { value }) %></div>
-					<% } %>
-				<% } %>
+					<div class="track-details">
 				<% if (track.fileDetails.length) { %>
 					<details>
 						<summary>File details</summary>
@@ -40,8 +50,11 @@
 				<% } %>
 				<% for (const [key, predicate] of Object.entries(track.other)) { %>
 <%- include('partials/predicate', { key, predicate }) %>				<% } %>
+					</div>
+				</div>
 			</div>
 		</div>
+		</main>
 		<script type="text/javascript" src="/explore/client.js"></script>
 	</body>
 </html>
