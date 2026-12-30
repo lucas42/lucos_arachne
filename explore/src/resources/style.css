@@ -60,11 +60,13 @@ body[data-category] .module h3.predicate-label {
 }
 /* Stops the border at the edge of a floated image */
 body[data-category] .module h3.predicate-label,
-body[data-category] .module.event h2 {
+body[data-category] .module.event h2,
+body[data-category] .module.place h2.predicate-label {
 	display: flow-root;
 }
 /* Lets long chips wrap beside a floated image, rather than dropping below it */
-.event .item-info ul {
+.event .item-info ul,
+.place .item-info ul:not(.branches) {
 	display: flow-root;
 }
 body[data-category] details > summary {
@@ -76,7 +78,8 @@ main {
 	margin: 0 auto;
 }
 main.track-narrow,
-main.event {
+main.event,
+main.place {
 	max-width: 45rem;
 }
 main.track-wide {
@@ -215,6 +218,20 @@ main.track-wide {
 	min-width: 0;
 	margin: 0;
 }
+.item-header-text {
+	flex: 1 1 18rem;
+	min-width: 0;
+}
+.item-header .chains {
+	margin: 6px 0 0;
+}
+.partly-in {
+	line-height: 1.8;
+}
+/* In line with the words before them */
+.partly-in a.chip {
+	vertical-align: baseline;
+}
 .item-links {
 	display: flex;
 	flex-wrap: wrap;
@@ -280,6 +297,9 @@ main.track-wide {
 }
 .predicate-label {
 	text-transform: capitalize;
+}
+.predicate-label.renamed {
+	text-transform: none;
 }
 nav.pagination {
 	text-align: center;
@@ -370,7 +390,8 @@ nav.pagination {
 	list-style: none;
 }
 .track,
-.event {
+.event,
+.place {
 	overflow-wrap: anywhere;
 }
 .facts {

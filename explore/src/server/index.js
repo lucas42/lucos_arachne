@@ -13,6 +13,8 @@ import { createWikimediaLookup } from './wikimedia.js';
 import { chooseTemplate } from './templates.js';
 import { buildTrackPage } from './trackPage.js';
 import { buildEventPage } from './eventPage.js';
+import { buildPlacePage } from './placePage.js';
+import { heading, renameHeadings, TRACK_PREDICATES } from './headings.js';
 import { itemCategories } from './itemCategories.js';
 import { findPrimaryUri, shouldRedirectToPrimary, filterClosurePredicates, buildClosureLinks } from './sameAsHelpers.js';
 
@@ -560,6 +562,7 @@ app.get('/item', catchErrors(async (req, res) => {
 				parent: row.parent.value,
 			}));
 			containedInPred.chains = containmentChains(uriValues, chainPairs);
+			containedInPred.chainPairs = chainPairs;
 		}
 	}
 
@@ -582,6 +585,7 @@ app.get('/item', catchErrors(async (req, res) => {
 
 	const template = chooseTemplate(typeEntries);
 	if (template === 'track') await expandSkolemInline(unlabelled);
+	renameHeadings(predicates, template);
 
 	const track = template === 'track' ? buildTrackPage(predicates, typeEntries, unlabelled) : null;
 
@@ -599,12 +603,15 @@ app.get('/item', catchErrors(async (req, res) => {
 		`);
 		event = buildEventPage(predicates, typeEntries, unlabelled, { start: years?.start?.value, end: years?.end?.value }, prefLabel);
 	}
+	const categories = await itemCategories(track ?? event ?? predicates, sparqlFetch);
+	const place = template === 'place' ? buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel) : null;
 	const image = await imagePromise;
 
 	res.render(template, {
+		place,
 		event,
 		track,
-		categories: await itemCategories(track ?? event ?? predicates, sparqlFetch),
+		categories,
 		uri,
 		types,
 		prefLabel,
@@ -674,7 +681,13 @@ app.get('/predicate-objects', catchErrors(async (req, res) => {
 	]);
 
 	const subjectLabel = primaryPrefLabel || uri;
-	const predicateLabel = bestLabelAcrossRows(metaBindings, 'predicateLabel', 'predicateLabelRdfs') || predicate;
+	// A heading for tracks depends on what kind of thing they're about
+	let kind = 'item';
+	if (TRACK_PREDICATES.includes(predicate)) {
+		const types = await sparqlFetch(`SELECT ?type WHERE { VALUES ?subject { ${closureValuesClause} } ?subject a ?type }`);
+		kind = chooseTemplate(types.map(row => ({ uri: row.type.value })));
+	}
+	const predicateLabel = heading(predicate, kind) || bestLabelAcrossRows(metaBindings, 'predicateLabel', 'predicateLabelRdfs') || predicate;
 	const totalCount = metaBindings.length > 0
 		? Math.max(...metaBindings.map(r => parseInt(r.count.value, 10)))
 		: 0;
