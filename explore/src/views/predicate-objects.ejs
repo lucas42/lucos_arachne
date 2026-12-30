@@ -18,13 +18,7 @@
 					<% for (let ii = 0; ii < values.length; ii++) {
 						const value = values[ii];
 					%>
-					<li><%
-						if (value.uri) {
-							%><%- include('partials/item-link', { uri: value.uri, label: value.label }) %><%
-						} else {
-							%><%= value.label %><%
-						}
-					%></li>
+					<li><%- include('partials/list-value', { value }) %></li>
 					<% } %>
 				</ul>
 				<span class="count">Showing items <%= ((page - 1) * pageSize + 1).toLocaleString() %>&ndash;<%= Math.min(page * pageSize, totalCount).toLocaleString() %> of <%= totalCount.toLocaleString() %>.</span>

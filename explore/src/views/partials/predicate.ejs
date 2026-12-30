@@ -24,7 +24,7 @@
 				<% } else { %>
 				<ul>
 					<% for (const value of predicate.values) { %>
-						<li<% if (isLyrics) { %> class="lyrics-value"<% } %>><%- include('value', { value }) %></li>
+						<li<% if (isLyrics) { %> class="lyrics-value"<% } %>><%- include('list-value', { value }) %></li>
 					<% } %>
 				</ul>
 				<% } %>

@@ -13,6 +13,7 @@ import { createWikimediaLookup } from './wikimedia.js';
 import { chooseTemplate } from './templates.js';
 import { buildTrackPage } from './trackPage.js';
 import { buildEventPage } from './eventPage.js';
+import { trackArtists } from './trackArtists.js';
 import { buildPlacePage, GROUPED_PREDICATES } from './placePage.js';
 import { placeTypes, plainNames } from './placeGroups.js';
 import { heading, renameHeadings, TRACK_PREDICATES } from './headings.js';
@@ -604,7 +605,8 @@ app.get('/item', catchErrors(async (req, res) => {
 		`);
 		event = buildEventPage(predicates, typeEntries, unlabelled, { start: years?.start?.value, end: years?.end?.value }, prefLabel);
 	}
-	const categories = await itemCategories(track ?? event ?? predicates, sparqlFetch);
+	const artists = await trackArtists(track ?? event ?? predicates, closureUris, sparqlFetch);
+	const categories = await itemCategories([track ?? event ?? predicates, [...artists.values()]], sparqlFetch);
 	let place = null;
 	if (template === 'place') {
 		const grouped = GROUPED_PREDICATES.flatMap(predUri => predicates[predUri]?.values ?? []);
@@ -615,6 +617,7 @@ app.get('/item', catchErrors(async (req, res) => {
 	const image = await imagePromise;
 
 	res.render(template, {
+		artists,
 		place,
 		event,
 		track,
@@ -702,14 +705,17 @@ app.get('/predicate-objects', catchErrors(async (req, res) => {
 	const values = processPhaseCBindings(pageBindings);
 	const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
+	const artists = await trackArtists(values, closureUris, sparqlFetch);
+
 	res.render('predicate-objects', {
+		artists,
 		uri,
 		subjectLabel,
 		predicate,
 		predicateLabel,
 		totalCount,
 		values,
-		categories: await itemCategories(values, sparqlFetch),
+		categories: await itemCategories([values, [...artists.values()]], sparqlFetch),
 		page,
 		totalPages,
 		pageSize: PAGE_SIZE,
