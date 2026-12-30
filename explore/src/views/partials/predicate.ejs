@@ -1,12 +1,13 @@
 				<%
 				const isLyrics = key === 'http://purl.org/ontology/mo/lyrics';
 				%>
-				<h3 class="predicate-label">
+				<% const tag = locals.level ?? 'h3'; %>
+				<<%= tag %> class="predicate-label<% if (predicate.renamed) { %> renamed<% } %>">
 					<%= predicate.label %>
 					<% if (predicate.truncated) { %>
 						<span class="predicate-count">(<%= predicate.count.toLocaleString() %>)</span>
 					<% } %>
-				</h3>
+				</<%= tag %>>
 				<% if (predicate.chains) { %>
 <%- include('chains', { chains: predicate.chains }) %>
 				<% } else { %>

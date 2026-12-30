@@ -1,4 +1,4 @@
-				<ol class="chains">
+				<ol class="chains"<% if (locals.name) { %> aria-label="<%= name %>"<% } %>>
 					<% for (const row of chains) { %>
 						<li>
 							<% if (row.places) { %>

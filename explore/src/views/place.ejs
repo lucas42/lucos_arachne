@@ -1,0 +1,29 @@
+<html lang="en">
+<%- include('partials/head') %>	<body<% if (category) { %> data-category="<%= category %>"<% } %>>
+<%- include('partials/navigation') %>		<main class="place">
+		<a href="/explore">&lt;- Home</a>
+		<div class="module place" <% if (category) { %>data-category="<%= category %>"<% } %>>
+			<h1><%= prefLabel %></h1>
+			<div class='item-info'>
+				<div class="item-header">
+					<div class="item-header-text">
+						<p class="byline"><%= place.byline %></p>
+						<% if (place.chains.length) { %>
+<%- include('partials/chains', { chains: place.chains, name: 'Contained in' }) %>
+						<% } %>
+					</div>
+<%- include('partials/source-links') %>				</div>
+				<% if (place.partlyIn.length) { %>
+					<p class="partly-in">Partly in: <%- include('partials/values', { values: place.partlyIn }) %></p>
+				<% } %>
+				<% if (place.altNames.length) { %>
+					<p>Also known as: <%= place.altNames.join(', ') %></p>
+				<% } %>
+<%- include('partials/image') %>				<% for (const [key, predicate] of place.sections) { %>
+<%- include('partials/predicate', { key, predicate, level: 'h2' }) %>				<% } %>
+			</div>
+		</div>
+		</main>
+		<script type="text/javascript" src="/explore/client.js"></script>
+	</body>
+</html>
