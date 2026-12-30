@@ -7,11 +7,16 @@
 export const OWL_SAME_AS = 'http://www.w3.org/2002/07/owl#sameAs';
 export const PREFERRED_IDENTIFIER = 'https://eolas.l42.eu/ontology/preferredIdentifier';
 
+const isDbpedia = uri => uri.startsWith('http://dbpedia.org/resource/');
+
 /**
  * Given an array of closure URIs and a Map of preferredIdentifier edges
  * (source → target, already filtered to URIs within the closure), walk the
  * chain to find the terminal URI — the one with no outgoing edge within the
  * closure.  That terminal is the primary URI.
+ *
+ * DBpedia is never the primary if there's anything else: it sorts before https
+ * URIs, but we hold no data about it and it can't be edited.
  *
  * Falls back to lexicographic min when no edges exist (deterministic, same
  * rule as #539's Python _find_primary_uri for the search index).
@@ -20,7 +25,9 @@ export const PREFERRED_IDENTIFIER = 'https://eolas.l42.eu/ontology/preferredIden
  * @param {Map<string,string>} prefIdMap - preferredIdentifier source → target
  * @returns {string} the primary URI
  */
-export function findPrimaryUri(closureUris, prefIdMap) {
+export function findPrimaryUri(allUris, prefIdMap) {
+	const ownUris = allUris.filter(u => !isDbpedia(u));
+	const closureUris = ownUris.length > 0 ? ownUris : allUris;
 	const closureSet = new Set(closureUris);
 
 	// Filter to edges that stay within the closure
@@ -88,7 +95,7 @@ export function shouldRedirectToPrimary(requestedUri, primaryUri, prefIdMap, clo
  */
 export function buildClosureLinks(primaryUri, closureUris) {
 	// DBpedia can't be edited, and the Wikipedia button already covers it
-	const others = closureUris.filter(u => u !== primaryUri && !u.startsWith('http://dbpedia.org/resource/'));
+	const others = closureUris.filter(u => u !== primaryUri && !isDbpedia(u));
 	const sorted = [primaryUri, ...others.sort()];
 	if (sorted.length === 1) {
 		return [{ uri: sorted[0], label: 'View/Edit Item' }];
