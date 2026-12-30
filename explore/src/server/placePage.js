@@ -35,8 +35,9 @@ const SECTION_ORDER = [
  * @param categories   Map of URI to category name
  * @param prefLabel    the page's title
  * @param types        as returned by placeTypes, for the grouped predicates
+ * @param names        as returned by plainNames, for the grouped predicates
  */
-export function buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel, types = new Map()) {
+export function buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel, types = new Map(), names = new Map()) {
 	const other = { ...unlabelled, ...predicates };
 
 	// Removes and returns a predicate. A truncated one stays in `other`.
@@ -63,7 +64,7 @@ export function buildPlacePage(predicates, typeEntries, unlabelled, categories, 
 		if (!label) delete other[predicate]; // nothing to head it with
 	}
 	for (const predicate of GROUPED_PREDICATES) {
-		if (other[predicate]) other[predicate] = { ...other[predicate], groups: groupByType(other[predicate].values, types) };
+		if (other[predicate]) other[predicate] = { ...other[predicate], groups: groupByType(other[predicate].values, types, names) };
 	}
 	const rank = ([predicate]) => (SECTION_ORDER.indexOf(predicate) + 1) || SECTION_ORDER.length + 1;
 	const sections = Object.entries(other).sort((a, b) => rank(a) - rank(b));

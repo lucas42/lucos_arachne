@@ -41,14 +41,36 @@ export async function placeTypes(values, sparql) {
 	return types;
 }
 
+/**
+ * A Map of URI to plain name, for places labelled "Name (Type)". eolas also
+ * publishes the plain name, as one of the rdfs:labels alongside any other names.
+ */
+export async function plainNames(values, types, sparql) {
+	const names = new Map();
+	const bracketed = values.filter(value => types.has(value.uri) && value.label.endsWith(` (${types.get(value.uri).label})`));
+	if (bracketed.length === 0) return names;
+	const bindings = await sparql(`
+		PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+		SELECT ?uri ?name WHERE {
+			VALUES ?uri { ${bracketed.map(value => `<${value.uri}>`).join(' ')} }
+			?uri rdfs:label ?name .
+		}
+	`);
+	const labels = new Map(bracketed.map(value => [value.uri, value.label]));
+	for (const { uri, name } of bindings) {
+		if (labels.get(uri.value) === `${name.value} (${types.get(uri.value).label})`) names.set(uri.value, name.value);
+	}
+	return names;
+}
+
 /** @returns [{ label, values }] in the order they should be shown */
-export function groupByType(values, types) {
+export function groupByType(values, types, names = new Map()) {
 	const groups = new Map();
 	for (const value of values) {
 		const type = types.get(value.uri) ?? OTHER;
 		const key = type.uri ?? '';
 		if (!groups.has(key)) groups.set(key, { type, values: [] });
-		groups.get(key).values.push(value);
+		groups.get(key).values.push(names.has(value.uri) ? { ...value, label: names.get(value.uri) } : value);
 	}
 	return [...groups.values()]
 		.sort((a, b) => byRank(a.type, b.type))

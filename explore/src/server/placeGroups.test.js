@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupByType, placeTypes } from './placeGroups.js';
+import { groupByType, placeTypes, plainNames } from './placeGroups.js';
 
 const type = (id, label) => ({ uri: `https://eolas.l42.eu/metadata/placetype/${id}/`, label });
 const place = label => ({ uri: `urn:${label}`, label });
@@ -25,4 +25,14 @@ test('takes the largest type where a place has two', async () => {
 
 test('doesn\'t query for no places', async () => {
 	await placeTypes([], () => assert.fail('queried'));
+});
+
+test('shows the plain name in place of "Name (Type)", but not another of its names', async () => {
+	const city = type(13, 'City');
+	const york = { uri: 'urn:ny', label: 'New York (City)' };
+	const other = { uri: 'urn:other', label: 'Somewhere (Old)' };
+	const types = new Map([[york.uri, city], [other.uri, city]]);
+	const names = await plainNames([york, other], types, async () => ['The Big Apple', 'New York']
+		.map(name => ({ uri: { value: york.uri }, name: { value: name } })));
+	assert.deepEqual(groupByType([york, other], types, names)[0].values.map(value => value.label), ['New York', 'Somewhere (Old)']);
 });
