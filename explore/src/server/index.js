@@ -14,7 +14,7 @@ import { chooseTemplate } from './templates.js';
 import { buildTrackPage } from './trackPage.js';
 import { buildEventPage } from './eventPage.js';
 import { buildPlacePage, GROUPED_PREDICATES } from './placePage.js';
-import { placeTypes } from './placeGroups.js';
+import { placeTypes, plainNames } from './placeGroups.js';
 import { heading, renameHeadings, TRACK_PREDICATES } from './headings.js';
 import { itemCategories } from './itemCategories.js';
 import { findPrimaryUri, shouldRedirectToPrimary, filterClosurePredicates, buildClosureLinks } from './sameAsHelpers.js';
@@ -607,8 +607,10 @@ app.get('/item', catchErrors(async (req, res) => {
 	const categories = await itemCategories(track ?? event ?? predicates, sparqlFetch);
 	let place = null;
 	if (template === 'place') {
-		const types = await placeTypes(GROUPED_PREDICATES.flatMap(predUri => predicates[predUri]?.values ?? []), sparqlFetch);
-		place = buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel, types);
+		const grouped = GROUPED_PREDICATES.flatMap(predUri => predicates[predUri]?.values ?? []);
+		const types = await placeTypes(grouped, sparqlFetch);
+		const names = await plainNames(grouped, types, sparqlFetch);
+		place = buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel, types, names);
 	}
 	const image = await imagePromise;
 
