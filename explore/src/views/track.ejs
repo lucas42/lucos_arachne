@@ -5,11 +5,13 @@
 		<div class="module track" <% if (category) { %>data-category="<%= category %>"<% } %>>
 			<h1><%= prefLabel %></h1>
 			<div class='item-info'>
-				<%# An empty categories map shows byline links as plain links, separated by commas %>
-				<p class="byline">Track<% if (track.artists.length) { %> by <%- include('partials/values', { values: track.artists, categories: new Map() }) %><% } %><% if (track.albums.length) { %> ·&nbsp;from <%- include('partials/values', { values: track.albums, categories: new Map() }) %><% } %><% if (track.years.length) { %> ·&nbsp;<%- include('partials/values', { values: track.years, categories: new Map() }) %><% } %></p>
+				<div class="item-header">
+					<%# An empty categories map shows byline links as plain links, separated by commas %>
+					<p class="byline">Track<% if (track.artists.length) { %> by <%- include('partials/values', { values: track.artists, categories: new Map() }) %><% } %><% if (track.albums.length) { %> ·&nbsp;from <%- include('partials/values', { values: track.albums, categories: new Map() }) %><% } %><% if (track.years.length) { %> ·&nbsp;<%- include('partials/values', { values: track.years, categories: new Map() }) %><% } %></p>
+<%- include('partials/source-links') %>				</div>
 				<div class="track-columns<% if (track.hasWords) { %> has-words<% } %>">
 					<div class="track-facts">
-<%- include('partials/source-links') %><%- include('partials/image') %>				<% if (track.facts.length || track.comments.length) { %>
+<%- include('partials/image') %>				<% if (track.facts.length || track.comments.length) { %>
 							<dl class="facts">
 								<% for (const { label, values } of track.facts) { %>
 									<dt><%= label %></dt>
