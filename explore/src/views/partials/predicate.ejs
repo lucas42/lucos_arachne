@@ -8,7 +8,9 @@
 						<span class="predicate-count">(<%= predicate.count.toLocaleString() %>)</span>
 					<% } %>
 				</<%= tag %>>
-				<% if (predicate.groups) { %>
+				<% if (predicate.table) { %>
+<%- include('language-table', { table: predicate.table }) %>
+				<% } else if (predicate.groups) { %>
 				<dl class="facts grouped">
 					<% for (const group of predicate.groups) { %>
 						<dt><%= group.label %> (<%= group.values.length %>)</dt>

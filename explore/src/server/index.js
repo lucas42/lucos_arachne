@@ -14,7 +14,8 @@ import { chooseTemplate } from './templates.js';
 import { buildTrackPage } from './trackPage.js';
 import { buildEventPage } from './eventPage.js';
 import { trackArtists } from './trackArtists.js';
-import { buildPlacePage, GROUPED_PREDICATES } from './placePage.js';
+import { nativeLanguages, INDIGENOUS_GROUP } from './languageTable.js';
+import { buildPlacePage, GROUPED_PREDICATES, FULL_PREDICATES } from './placePage.js';
 import { placeTypes, plainNames } from './placeGroups.js';
 import { heading, renameHeadings, TRACK_PREDICATES } from './headings.js';
 import { itemCategories } from './itemCategories.js';
@@ -453,7 +454,7 @@ app.get('/item', catchErrors(async (req, res) => {
 	const smallPredicates = [];
 	const largePredicates = [];
 	for (const [predUri, { count }] of predicateCounts) {
-		if (count <= HIGH_FAN_OUT_THRESHOLD || GROUPED_PREDICATES.includes(predUri)) {
+		if (count <= HIGH_FAN_OUT_THRESHOLD || FULL_PREDICATES.includes(predUri)) {
 			smallPredicates.push(predUri);
 		} else {
 			largePredicates.push(predUri);
@@ -606,13 +607,14 @@ app.get('/item', catchErrors(async (req, res) => {
 		event = buildEventPage(predicates, typeEntries, unlabelled, { start: years?.start?.value, end: years?.end?.value }, prefLabel);
 	}
 	const artists = await trackArtists(track ?? event ?? predicates, closureUris, sparqlFetch);
-	const categories = await itemCategories([track ?? event ?? predicates, [...artists.values()]], sparqlFetch);
+	const native = template === 'place' ? await nativeLanguages(predicates[INDIGENOUS_GROUP]?.values ?? [], sparqlFetch) : new Map();
+	const categories = await itemCategories([track ?? event ?? predicates, [...artists.values()], [...native.values()]], sparqlFetch);
 	let place = null;
 	if (template === 'place') {
 		const grouped = GROUPED_PREDICATES.flatMap(predUri => predicates[predUri]?.values ?? []);
 		const types = await placeTypes(grouped, sparqlFetch);
 		const names = await plainNames(grouped, types, sparqlFetch);
-		place = buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel, types, names);
+		place = buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel, types, names, native);
 	}
 	const image = await imagePromise;
 
