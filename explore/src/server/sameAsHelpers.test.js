@@ -197,6 +197,18 @@ test('buildClosureLinks: non-primary URIs are sorted alphabetically', () => {
 	assert.equal(result[2].uri, 'https://z.example/x');
 });
 
+test('an eolas item with a DBpedia link has one button, to eolas', () => {
+	const eolas = 'https://eolas.l42.eu/metadata/place/6/';
+	const closureUris = ['http://dbpedia.org/resource/Earth', eolas];
+	const primary = findPrimaryUri(closureUris, new Map());
+	assert.equal(primary, eolas);
+	assert.deepEqual(buildClosureLinks(primary, closureUris), [{ uri: eolas, label: 'View/Edit Item' }]);
+});
+
+test('findPrimaryUri: DBpedia is primary only when there\'s nothing else', () => {
+	assert.equal(findPrimaryUri(['http://dbpedia.org/resource/Earth'], new Map()), 'http://dbpedia.org/resource/Earth');
+});
+
 test('buildClosureLinks: DBpedia gets no button of its own', () => {
 	const uri = 'https://eolas.l42.eu/metadata/place/6/';
 	assert.deepEqual(buildClosureLinks(uri, [uri, 'http://dbpedia.org/resource/Earth']), [{ uri, label: 'View/Edit Item' }]);
