@@ -13,7 +13,8 @@ import { createWikimediaLookup } from './wikimedia.js';
 import { chooseTemplate } from './templates.js';
 import { buildTrackPage } from './trackPage.js';
 import { buildEventPage } from './eventPage.js';
-import { buildPlacePage } from './placePage.js';
+import { buildPlacePage, GROUPED_PREDICATES } from './placePage.js';
+import { placeTypes } from './placeGroups.js';
 import { heading, renameHeadings, TRACK_PREDICATES } from './headings.js';
 import { itemCategories } from './itemCategories.js';
 import { findPrimaryUri, shouldRedirectToPrimary, filterClosurePredicates, buildClosureLinks } from './sameAsHelpers.js';
@@ -451,7 +452,7 @@ app.get('/item', catchErrors(async (req, res) => {
 	const smallPredicates = [];
 	const largePredicates = [];
 	for (const [predUri, { count }] of predicateCounts) {
-		if (count <= HIGH_FAN_OUT_THRESHOLD) {
+		if (count <= HIGH_FAN_OUT_THRESHOLD || GROUPED_PREDICATES.includes(predUri)) {
 			smallPredicates.push(predUri);
 		} else {
 			largePredicates.push(predUri);
@@ -604,7 +605,11 @@ app.get('/item', catchErrors(async (req, res) => {
 		event = buildEventPage(predicates, typeEntries, unlabelled, { start: years?.start?.value, end: years?.end?.value }, prefLabel);
 	}
 	const categories = await itemCategories(track ?? event ?? predicates, sparqlFetch);
-	const place = template === 'place' ? buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel) : null;
+	let place = null;
+	if (template === 'place') {
+		const types = await placeTypes(GROUPED_PREDICATES.flatMap(predUri => predicates[predUri]?.values ?? []), sparqlFetch);
+		place = buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel, types);
+	}
 	const image = await imagePromise;
 
 	res.render(template, {
