@@ -1,5 +1,7 @@
 // Arranges a track's predicates into the groups the track template shows.
 
+import { translateLinks } from './translateLinks.js';
+
 const MO = 'http://purl.org/ontology/mo/';
 const MEDIA = 'https://media-api.l42.eu/ontology#';
 const DCTERMS = 'http://purl.org/dc/terms/';
@@ -112,7 +114,10 @@ export function buildTrackPage(predicates, typeEntries, unlabelled = {}) {
 		if (!label) delete other[predicate]; // nothing to head it with
 	}
 
+	const onlyEnglish = languages.length > 0 && languages.every(language => language.uri?.match(LANGUAGE_URI)?.[1] === 'en');
+
 	return {
+		translateLinks: onlyEnglish || lyrics.length === 0 ? [] : translateLinks(lyrics.map(value => value.label).join('\n\n')),
 		artists, albums, years, facts, comments, warnings, lyrics,
 		lyricsLang: code && !NOT_A_LANGUAGE.includes(code.toLowerCase()) ? code : null,
 		fileDetails, other,

@@ -519,6 +519,11 @@ body[data-category] .facts > :nth-child(n + 3) {
 .lyrics h2 {
 	margin-top: 0;
 }
+.translate-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+}
 .lyrics .prewrap {
 	font-family: Georgia, "Times New Roman", serif;
 	font-size: 1.15rem;
