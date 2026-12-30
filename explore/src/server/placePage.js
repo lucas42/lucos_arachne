@@ -46,9 +46,9 @@ export function buildPlacePage(predicates, typeEntries, unlabelled, categories, 
 	const byline = [fictional && 'Fictional', ...typeEntries.map(type => type.label)].filter(Boolean).join(' · ');
 
 	const containedIn = take(`${EOLAS}containedIn`);
-	// Everywhere on Earth is inside the same cosmic places, so they're left out
+	// Everywhere on Earth is inside the same cosmic places, so only Earth itself is kept
 	const onEarth = containedIn.values.some(value => value.uri === EARTH);
-	const containers = containedIn.values.filter(value => !(onEarth && categories.get(value.uri) === 'Cosmic'));
+	const containers = containedIn.values.filter(value => !(onEarth && value.uri !== EARTH && categories.get(value.uri) === 'Cosmic'));
 	const chains = containmentChains(containers.filter(value => value.uri), containedIn.chainPairs ?? []);
 
 	const partlyIn = take(`${EOLAS}partiallyContainedIn`).values;

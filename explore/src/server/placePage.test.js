@@ -24,9 +24,9 @@ test('any place type gets the place template', () => {
 	assert.equal(chooseTemplate([COUNTRY]), 'place');
 });
 
-test('leaves cosmic places, Earth included, out of the chain for places on Earth', () => {
-	const page = build({ [`${EOLAS}containedIn`]: predicate([universe, earth, europe]) });
-	assert.deepEqual(names(page.chains), ['Europe']);
+test('leaves cosmic places above Earth out of the chain for places on Earth', () => {
+	const containedIn = predicate([universe, earth, europe], { chainPairs: [{ child: europe.uri, parent: earth.uri }] });
+	assert.deepEqual(names(build({ [`${EOLAS}containedIn`]: containedIn }).chains), ['Earth', 'Europe']);
 });
 
 test('keeps the whole chain for places which aren\'t on Earth', () => {
@@ -34,8 +34,8 @@ test('keeps the whole chain for places which aren\'t on Earth', () => {
 	assert.deepEqual(names(page.chains), ['The Universe']);
 });
 
-test('has no chain when there\'s only cosmic places above somewhere on Earth', () => {
-	assert.deepEqual(build({ [`${EOLAS}containedIn`]: predicate([universe, earth]) }).chains, []);
+test('has just Earth in the chain for a continent or ocean', () => {
+	assert.deepEqual(names(build({ [`${EOLAS}containedIn`]: predicate([universe, earth]) }).chains), ['Earth']);
 });
 
 test('moves fictional, partly in and other names to the top', () => {
