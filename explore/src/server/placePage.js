@@ -1,11 +1,15 @@
 // Arranges a place's predicates into what the place template shows.
 
 import { containmentChains } from './containmentChains.js';
+import { groupByType } from './placeGroups.js';
 
 const EOLAS = 'https://eolas.l42.eu/ontology/';
 const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 const EARTH = 'https://eolas.l42.eu/metadata/place/6/';
 const MEDIA = 'https://media-api.l42.eu/ontology#';
+
+// Shown grouped by type, so always needed in full
+export const GROUPED_PREDICATES = [`${EOLAS}contains`, `${EOLAS}partiallyContains`];
 
 // Predicates not listed here follow these, in the order they arrived
 const SECTION_ORDER = [
@@ -30,8 +34,9 @@ const SECTION_ORDER = [
  * @param unlabelled   as returned by processBindings; only the fields named here are shown
  * @param categories   Map of URI to category name
  * @param prefLabel    the page's title
+ * @param types        as returned by placeTypes, for the grouped predicates
  */
-export function buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel) {
+export function buildPlacePage(predicates, typeEntries, unlabelled, categories, prefLabel, types = new Map()) {
 	const other = { ...unlabelled, ...predicates };
 
 	// Removes and returns a predicate. A truncated one stays in `other`.
@@ -56,6 +61,9 @@ export function buildPlacePage(predicates, typeEntries, unlabelled, categories, 
 
 	for (const [predicate, { label }] of Object.entries(other)) {
 		if (!label) delete other[predicate]; // nothing to head it with
+	}
+	for (const predicate of GROUPED_PREDICATES) {
+		if (other[predicate]) other[predicate] = { ...other[predicate], groups: groupByType(other[predicate].values, types) };
 	}
 	const rank = ([predicate]) => (SECTION_ORDER.indexOf(predicate) + 1) || SECTION_ORDER.length + 1;
 	const sections = Object.entries(other).sort((a, b) => rank(a) - rank(b));

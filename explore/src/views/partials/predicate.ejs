@@ -8,7 +8,18 @@
 						<span class="predicate-count">(<%= predicate.count.toLocaleString() %>)</span>
 					<% } %>
 				</<%= tag %>>
-				<% if (predicate.chains) { %>
+				<% if (predicate.groups) { %>
+				<dl class="facts grouped">
+					<% for (const group of predicate.groups) { %>
+						<dt><%= group.label %> (<%= group.values.length %>)</dt>
+						<dd><ul class="chip-list">
+							<% for (const value of group.values) { %>
+								<li><%- include('value', { value }) %></li>
+							<% } %>
+						</ul></dd>
+					<% } %>
+				</dl>
+				<% } else if (predicate.chains) { %>
 <%- include('chains', { chains: predicate.chains }) %>
 				<% } else { %>
 				<ul>

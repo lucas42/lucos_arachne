@@ -66,7 +66,7 @@ body[data-category] .module.place h2.predicate-label {
 }
 /* Lets long chips wrap beside a floated image, rather than dropping below it */
 .event .item-info ul,
-.place .item-info ul:not(.branches) {
+.place .item-info ul:not(.branches, .chip-list) {
 	display: flow-root;
 }
 body[data-category] details > summary {
@@ -417,6 +417,32 @@ body[data-category] .facts > dt {
 }
 body[data-category] .facts > :nth-child(n + 3) {
 	border-top: 1px solid color-mix(in srgb, var(--category-border) 25%, white);
+}
+/* Places inside a place, grouped by type */
+.facts.grouped {
+	grid-template-columns: fit-content(12em) minmax(0, 1fr);
+}
+.chip-list {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 6px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.chip-list > li {
+	min-width: 0;
+}
+@media (max-width: 600px) {
+	.facts.grouped {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	body[data-category] .facts.grouped > dt {
+		padding-bottom: 0;
+	}
+	body[data-category] .facts.grouped > dd:nth-child(n) {
+		border-top: none;
+	}
 }
 @media (max-width: 359px) {
 	body[data-category] .facts > dt {
