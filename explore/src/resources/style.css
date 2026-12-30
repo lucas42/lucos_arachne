@@ -444,6 +444,45 @@ body[data-category] .facts > :nth-child(n + 3) {
 		border-top: none;
 	}
 }
+/* Languages and ethnic groups of a place */
+.languages {
+	width: 100%;
+	border-collapse: collapse;
+	text-align: left;
+}
+.languages th,
+.languages td {
+	padding: 3px 8px 3px 0;
+	text-align: left;
+	vertical-align: top;
+}
+/* Unlike `anywhere`, `break-word` lets columns widen to fit their longest word
+ * before any word is broken */
+.languages th,
+.languages td,
+.languages a.chip:link,
+.languages a.chip:visited {
+	overflow-wrap: break-word;
+}
+.languages tbody th {
+	font-weight: normal;
+}
+.languages tbody tr {
+	border-top: 1px solid color-mix(in srgb, var(--category-border, #555) 25%, white);
+}
+@media (max-width: 400px) {
+	.languages {
+		font-size: 0.875em;
+	}
+	.languages th,
+	.languages td {
+		padding-right: 6px;
+	}
+	.languages th:last-child,
+	.languages td:last-child {
+		padding-right: 0;
+	}
+}
 @media (max-width: 359px) {
 	body[data-category] .facts > dt {
 		padding-bottom: 0;

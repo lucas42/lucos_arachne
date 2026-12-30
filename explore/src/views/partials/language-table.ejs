@@ -1,0 +1,15 @@
+<table class="languages">
+	<thead>
+		<tr><% for (const column of table.columns) { %><th scope="col"><%= column.heading %></th><% } %></tr>
+	</thead>
+	<tbody>
+		<% for (const row of table.rows) {
+			// The row is about its language, unless it has no listed one
+			const header = !row.unlisted && table.columns.some(c => c.key === 'language') ? 'language' : 'group';
+		%>
+			<tr><% for (const column of table.columns) { const tag = column.key === header ? 'th' : 'td'; %>
+				<<%= tag %> class="<%= column.key %>"<% if (tag === 'th') { %> scope="row"<% } %>><% if (row[column.key].length) { %><%- include('values', { values: row[column.key] }) %><% } else { %><%= column.empty %><% } %></<%= tag %>><% } %>
+			</tr>
+		<% } %>
+	</tbody>
+</table>
