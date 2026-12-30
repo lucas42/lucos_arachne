@@ -87,7 +87,9 @@ export function shouldRedirectToPrimary(requestedUri, primaryUri, prefIdMap, clo
  * @returns {{ uri: string, label: string }[]}
  */
 export function buildClosureLinks(primaryUri, closureUris) {
-	const sorted = [primaryUri, ...closureUris.filter(u => u !== primaryUri).sort()];
+	// DBpedia can't be edited, and the Wikipedia button already covers it
+	const others = closureUris.filter(u => u !== primaryUri && !u.startsWith('http://dbpedia.org/resource/'));
+	const sorted = [primaryUri, ...others.sort()];
 	if (sorted.length === 1) {
 		return [{ uri: sorted[0], label: 'View/Edit Item' }];
 	}
