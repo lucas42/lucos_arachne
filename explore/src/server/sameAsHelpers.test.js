@@ -197,6 +197,11 @@ test('buildClosureLinks: non-primary URIs are sorted alphabetically', () => {
 	assert.equal(result[2].uri, 'https://z.example/x');
 });
 
+test('buildClosureLinks: DBpedia gets no button of its own', () => {
+	const uri = 'https://eolas.l42.eu/metadata/place/6/';
+	assert.deepEqual(buildClosureLinks(uri, [uri, 'http://dbpedia.org/resource/Earth']), [{ uri, label: 'View/Edit Item' }]);
+});
+
 test('filterClosurePredicates: keeps literal values in owl:sameAs unchanged', () => {
 	// literals have no .uri, so they should never be filtered
 	const closureUris = ['https://a.example/', 'https://b.example/'];
