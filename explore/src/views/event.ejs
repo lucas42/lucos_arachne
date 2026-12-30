@@ -5,11 +5,13 @@
 		<div class="module event" <% if (category) { %>data-category="<%= category %>"<% } %>>
 			<h1><%= prefLabel %></h1>
 			<div class='item-info'>
-				<p class="byline"><%= event.byline %></p>
+				<div class="item-header">
+					<p class="byline"><%= event.byline %></p>
+<%- include('partials/source-links') %>				</div>
 				<% if (event.altNames.length) { %>
 					<p>Also known as: <%= event.altNames.join(', ') %></p>
 				<% } %>
-<%- include('partials/source-links') %><%- include('partials/image') %>				<% for (const { heading, values } of event.sections) { %>
+<%- include('partials/image') %>				<% for (const { heading, values } of event.sections) { %>
 					<h2><%= heading %></h2>
 					<ul>
 						<% for (const value of values) { %>

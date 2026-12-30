@@ -5,7 +5,9 @@
 		<div class="module" <% if (category) { %>data-category="<%= category %>"<% } %>>
 			<h2>Data about "<%= prefLabel %>"</h2>
 			<div class='item-info'>
-<%- include('partials/source-links') %><%- include('partials/image') %>				<h3 class="predicate-label">Type</h3>
+				<div class="item-header">
+<%- include('partials/source-links') %>				</div>
+<%- include('partials/image') %>				<h3 class="predicate-label">Type</h3>
 				<ul>
 					<%
 					for(var ii = 0; ii < types.length; ii++) {

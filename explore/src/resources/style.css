@@ -200,19 +200,31 @@ main.track-wide {
 	padding: 10px;
 }
 .item-info {
-	margin: 10px;
+	margin: 6px 10px 10px;
 	display: flow-root; /* contain the floated image */
+}
+.item-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px 12px;
+	margin-bottom: 8px;
+}
+.item-header .byline {
+	flex: 1 1 18rem;
+	min-width: 0;
+	margin: 0;
 }
 .item-links {
 	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
 }
 .item-links a {
-	flex: 1;
-	max-width: 150px;
+	min-width: 4em;
 	border-style: outset;
-	margin: 0 10px;
 	border-radius: 7px;
-	padding: 0 6px;
+	padding: 0 12px;
 	text-align: center;
 	background-color: #dafaf9;
 	color: #002d30;
@@ -357,11 +369,6 @@ nav.pagination {
 	font-family: inherit;
 	list-style: none;
 }
-.track .item-links,
-.event .item-links {
-	flex-wrap: wrap;
-	row-gap: 6px;
-}
 .track,
 .event {
 	overflow-wrap: anywhere;
@@ -445,7 +452,7 @@ body[data-category] .facts > :nth-child(n + 3) {
 	.has-words .track-words {
 		grid-area: words;
 	}
-	/* Level with the source links */
+	/* Level with the image */
 	.has-words .track-words > :first-child {
 		margin-top: 10px;
 	}
