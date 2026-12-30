@@ -1,4 +1,4 @@
-<html lang="en">
+<html translate="no" lang="en">
 <%- include('partials/head') %>	<body<% if (category) { %> data-category="<%= category %>"<% } %>>
 <%- include('partials/navigation') %>		<main class="<%= track.hasWords ? 'track-wide' : 'track-narrow' %>">
 		<a href="/explore">&lt;- Home</a>
@@ -32,6 +32,11 @@
 							<% if (track.lyrics.length) { %>
 								<section class="lyrics">
 									<h2>Lyrics</h2>
+									<% if (track.translateLinks.length) { %>
+										<p class="translate-links"><% for (const link of track.translateLinks) { %>
+											<a href="<%= link.href %>" target="_blank" rel="noopener noreferrer"><%= link.label %> (new tab)</a><% } %>
+										</p>
+									<% } %>
 									<% for (const value of track.lyrics) { %>
 										<div class="prewrap"<% if (track.lyricsLang) { %> lang="<%= track.lyricsLang %>"<% } %>><%- include('partials/value', { value }) %></div>
 									<% } %>
