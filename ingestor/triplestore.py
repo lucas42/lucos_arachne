@@ -17,6 +17,7 @@ live_systems = {
 	"lucos_contacts": "https://contacts.l42.eu/people/all",
 	"lucos_media_metadata_api": "https://media-api.l42.eu/v2/export",
 	"lucos_configy": "https://configy.l42.eu/all",
+	"lucos_photos": "https://photos.l42.eu/people/profile-pictures",
 }
 
 # 3rd party ontologies: name → (graph_uri, local_filename, content_type)

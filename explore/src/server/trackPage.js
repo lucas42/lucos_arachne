@@ -57,7 +57,6 @@ const musicbrainz = label => ({
  */
 export function buildTrackPage(predicates, typeEntries, unlabelled = {}) {
 	const other = { ...unlabelled, ...predicates };
-	delete other[`${FOAF}depiction`]; // shown as the image
 
 	// Removes and returns a predicate's values. Any which don't match, and any
 	// truncated predicate, stay in `other`.

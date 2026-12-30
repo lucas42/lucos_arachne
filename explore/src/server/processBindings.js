@@ -10,6 +10,7 @@
 
 const SKOS_PREF_LABEL = 'http://www.w3.org/2004/02/skos/core#prefLabel';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+const FOAF_DEPICTION = 'http://xmlns.com/foaf/0.1/depiction';
 const OWL_SAME_AS = 'http://www.w3.org/2002/07/owl#sameAs';
 const DBPEDIA_PREFIX = 'http://dbpedia.org/resource/';
 const WIKIPEDIA_PREFIX = 'https://en.wikipedia.org/wiki/';
@@ -128,6 +129,7 @@ export function processPhaseACounts(bindings) {
 	const groups = new Map(); // predicateURI -> { count, rows[] }
 	for (const row of bindings) {
 		const predUri = row.p.value;
+		if (predUri === FOAF_DEPICTION) continue; // Shown as the image, not as a property
 		const count = parseInt(row.count.value, 10);
 		if (!groups.has(predUri)) {
 			groups.set(predUri, { count: 0, rows: [] });

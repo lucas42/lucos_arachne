@@ -10,11 +10,12 @@ _WEBHOOK_ORIGINS = {
 	"lucos_media_metadata_api": ["https://media-metadata.l42.eu"],
 }
 
-# A fetch may also use these: media-metadata redirects to media-api, and configy sends no webhooks.
+# A fetch may also use these: media-metadata redirects to media-api, and configy and photos send no webhooks.
 _FETCH_ORIGINS = {
 	**_WEBHOOK_ORIGINS,
 	"lucos_media_metadata_api": ["https://media-metadata.l42.eu", "https://media-api.l42.eu"],
 	"lucos_configy": ["https://configy.l42.eu"],
+	"lucos_photos": ["https://photos.l42.eu"],
 }
 
 

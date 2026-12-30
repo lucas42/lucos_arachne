@@ -15,7 +15,7 @@ const COUNTRY = 'https://eolas.l42.eu/metadata/place/3/';
 const u = value => ({ type: 'uri', value });
 
 // A fake triplestore and image sources. `depictions` maps URIs to their image URL.
-function setup({ types = [], work = [], albums = [], depictions = {}, places = [], links = {}, images = [], wikimedia, timeoutMs } = {}) {
+function setup({ types = [], work = [], albums = [], depictions = {}, pictures = [], places = [], links = {}, images = [], wikimedia, timeoutMs } = {}) {
 	const calls = { wikimedia: [] };
 	const chooser = createImageChooser({
 		sparql: async query => {
@@ -33,9 +33,15 @@ function setup({ types = [], work = [], albums = [], depictions = {}, places = [
 			}
 			throw new Error(`Unexpected query ${query}`);
 		},
-		rawSparql: async query => Object.entries(links)
-			.filter(([uri]) => query.includes(`<${uri}>`))
-			.map(([uri, slug]) => ({ item: u(uri), link: u(`http://dbpedia.org/resource/${slug}`) })),
+		rawSparql: async query => {
+			if (query.includes('foaf:depiction')) {
+				assert.match(query, /GRAPH <https:\/\/photos\.l42\.eu\/people\/profile-pictures> \{ \?item foaf:depiction/);
+				return pictures.map(image => ({ item: u(CONTACT), image: u(image) }));
+			}
+			return Object.entries(links)
+				.filter(([uri]) => query.includes(`<${uri}>`))
+				.map(([uri, slug]) => ({ item: u(uri), link: u(`http://dbpedia.org/resource/${slug}`) }));
+		},
 		wikimedia: wikimedia ?? (async titles => {
 			calls.wikimedia.push(titles);
 			const title = titles.find(t => images.includes(t));
@@ -146,4 +152,31 @@ test('a slow source gives no image', async () => {
 	const wikimedia = () => new Promise(resolve => setTimeout(resolve, 100, null));
 	const { choose } = setup({ links: { [ITEM]: 'A' }, wikimedia, timeoutMs: 10 });
 	assert.strictEqual(await choose(), null);
+});
+
+const PROFILE_PICTURE = 'https://photos.l42.eu/people/by-contact/5/profile-picture';
+
+test('a contact\'s profile picture is the first choice', async () => {
+	const { choose, calls } = setup({ types: [ARTIST], depictions: { [ITEM]: photoUrl('a') }, pictures: [PROFILE_PICTURE], links: { [ITEM]: 'A' }, images: ['A'] });
+	const image = await choose([ITEM, CONTACT]);
+	assert.strictEqual(image.url, PROFILE_PICTURE);
+	assert.strictEqual(image.isPerson, true);
+	assert.strictEqual(image.related, null);
+	assert.strictEqual(calls.wikimedia.length, 0);
+});
+
+test('a picture at any other address is ignored', async () => {
+	for (const picture of [
+		'http://photos.l42.eu/people/by-contact/5/profile-picture',
+		'https://photos.l42.eu.example.com/people/by-contact/5/profile-picture',
+		'https://example.com/people/by-contact/5/profile-picture',
+		'https://photos.l42.eu:444/people/by-contact/5/profile-picture',
+		'https://photos.l42.eu/people/by-contact/abc/profile-picture',
+		'https://photos.l42.eu/people/by-contact/5/profile-picture?x=1',
+		'https://photos.l42.eu/people/by-contact/5/../profile-picture',
+	]) {
+		const { choose, calls } = setup({ pictures: [picture], links: { [CONTACT]: 'A' }, images: ['A'] });
+		assert.strictEqual(await choose([CONTACT]), null, picture);
+		assert.strictEqual(calls.wikimedia.length, 0);
+	}
 });
