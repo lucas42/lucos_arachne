@@ -338,3 +338,9 @@ test('processPhaseCBindings: returns empty array for empty bindings', () => {
 	const values = processPhaseCBindings([]);
 	assert.deepEqual(values, []);
 });
+
+test('depiction is not listed as a property', () => {
+	const count = p => ({ p: { value: p }, count: { value: '1' } });
+	const counts = processPhaseACounts([count('http://xmlns.com/foaf/0.1/depiction'), count('http://xmlns.com/foaf/0.1/name')]);
+	assert.deepEqual([...counts.keys()], ['http://xmlns.com/foaf/0.1/name']);
+});

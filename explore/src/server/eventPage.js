@@ -5,7 +5,6 @@ import { formatYearRange } from './formatYearRange.js';
 const EOLAS = 'https://eolas.l42.eu/ontology/';
 const MEDIA = 'https://media-api.l42.eu/ontology#';
 const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
-const FOAF_DEPICTION = 'http://xmlns.com/foaf/0.1/depiction';
 
 const SECTIONS = [
 	['Commemorated by', `${EOLAS}commemoratedBy`],
@@ -31,7 +30,6 @@ function dateLabel(start, end) {
  */
 export function buildEventPage(predicates, typeEntries, unlabelled, years, prefLabel) {
 	const other = { ...unlabelled, ...predicates };
-	delete other[FOAF_DEPICTION]; // shown as the image
 
 	// Removes and returns a predicate's values. A truncated one stays in `other`.
 	function take(predicate) {

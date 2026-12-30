@@ -57,7 +57,6 @@ test('groups fields, in order', () => {
 		[`${MEDIA}dateAdded`]: predicate([literal('2024-06-01T10:49:48Z')]),
 		[`${MO}composer`]: predicate([entity('urn:composer')]),
 		'http://xmlns.com/foaf/0.1/maker': predicate([entity('urn:artist')]),
-		'http://xmlns.com/foaf/0.1/depiction': predicate([entity('urn:image')]),
 		[`${DCTERMS}identifier`]: predicate([literal('https://files.example/a.mp3'), entity('https://musicbrainz.org/recording/r')]),
 		[`${DCTERMS}creator`]: predicate([entity('https://musicbrainz.org/artist/a'), entity('urn:someone')]),
 		'urn:unknown': predicate([literal('x')]),

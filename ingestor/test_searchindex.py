@@ -1698,3 +1698,10 @@ def test_delete_doc_ignores_missing_documents_in_both_collections():
     with patch.object(searchindex, "typesense_client") as client:
         client.collections.__getitem__.return_value.documents.__getitem__.return_value.delete.side_effect = searchindex.typesense.exceptions.ObjectNotFound()
         searchindex.delete_doc_in_searchindex("lucos_contacts", CONTACT_URI)
+
+
+def test_profile_picture_list_adds_no_search_documents():
+    graph = Graph()
+    graph.add((URIRef("https://contacts.l42.eu/people/1"), FOAF.depiction, URIRef("https://photos.l42.eu/people/by-contact/1/profile-picture")))
+    assert graph_to_typesense_docs(graph) == []
+    assert graph_to_track_docs(graph) == []

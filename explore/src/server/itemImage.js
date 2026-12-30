@@ -1,5 +1,5 @@
 // Chooses at most one image for an item. In order of preference:
-//   1. a lucOS image of the item itself
+//   1. a lucOS image of the item itself: a contact's profile picture first
 //   2. a Wikimedia image of the item itself
 //   3. an image of something broader: a track's album, then a track or album's
 //      artist, or the nearest containing place which has one
@@ -10,6 +10,9 @@ import { imagePath } from './images.js';
 const CONTACTS_ORIGIN = 'https://contacts.l42.eu/';
 const EOLAS_GRAPH = 'https://eolas.l42.eu/metadata/all/data/';
 const DBPEDIA_PREFIX = 'http://dbpedia.org/resource/';
+// The list of profile pictures, which is also the name of the graph it's imported into
+const PHOTOS_GRAPH = 'https://photos.l42.eu/people/profile-pictures';
+const PROFILE_PICTURE = /^https:\/\/photos\.l42\.eu\/people\/by-contact\/[1-9][0-9]*\/profile-picture$/;
 
 const MUSIC_ARTIST = 'http://purl.org/ontology/mo/MusicArtist';
 const PERSON = 'http://xmlns.com/foaf/0.1/Person';
@@ -71,6 +74,20 @@ export function createImageChooser({ sparql, rawSparql, wikimedia, timeoutMs = 2
 			if (url) return { url, width: null, height: null, credit: null };
 		}
 		return null;
+	}
+
+	// The browser loads these from lucos_photos, which decides whether this viewer may
+	// see them. Only its own list is believed, as other sources can use depiction too.
+	async function profilePicture(contactUris) {
+		const rows = await rawSparql(`${PREFIXES}
+			SELECT ?item ?image WHERE {
+				VALUES ?item { ${values(contactUris)} }
+				GRAPH <${PHOTOS_GRAPH}> { ?item foaf:depiction ?image }
+			}
+		`);
+		const url = contactUris.flatMap(uri => distinct(rows.filter(r => r.item.value === uri), 'image').sort())
+			.find(url => PROFILE_PICTURE.test(url));
+		return url ? { url, width: null, height: null, credit: null } : null;
 	}
 
 	// The album of a track, if it's only on one.
@@ -180,11 +197,13 @@ export function createImageChooser({ sparql, rawSparql, wikimedia, timeoutMs = 2
 			}
 		`);
 		const types = new Set(distinct(typeRows, 'type'));
-		const isContact = closureUris.some(u => u.startsWith(CONTACTS_ORIGIN));
+		const contactUris = closureUris.filter(u => u.startsWith(CONTACTS_ORIGIN)).sort();
+		const isContact = contactUris.length > 0;
 		const isPerson = isContact || types.has(PERSON) || types.has(MUSIC_ARTIST);
 
 		const ordered = [primaryUri, ...closureUris.filter(u => u !== primaryUri).sort()];
-		const own = await attempt(() => lucosImage(ordered));
+		const own = isContact && await attempt(() => profilePicture(contactUris))
+			|| await attempt(() => lucosImage(ordered));
 		if (own) return { ...own, isPerson, related: null };
 		if (!isContact) {
 			const image = await attempt(() => wikimediaImage(ordered));
