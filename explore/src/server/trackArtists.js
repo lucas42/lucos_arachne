@@ -2,24 +2,11 @@
 
 import { collectUris } from './itemCategories.js';
 
-/** The title, without a trailing "(…)" which only names the track's own artists */
-export function withoutOwnArtist(title, names) {
-	const listed = names.length > 1 ? [names.join(', '), `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`] : [];
-	for (const name of [...names, ...listed]) {
-		const suffix = ` (${name})`;
-		if (title.length > suffix.length && title.slice(-suffix.length).toLowerCase() === suffix.toLowerCase()) {
-			return title.slice(0, -suffix.length);
-		}
-	}
-	return title;
-}
-
 /**
- * A Map with an entry for each track among the URIs in the data, as
- * { artists: [{ uri, label }], names: [String] }, both in name order.
- * `artists` are the ones to show, so is empty where the only one is the page's
- * own item, as that goes without saying. A failure only costs the names, so it
- * isn't allowed to break the page.
+ * A Map with an entry for each track among the URIs in the data, giving the
+ * artists to show as [{ uri, label }] in name order. That's empty where there
+ * are none, or the only one is the page's own item, as that goes without saying.
+ * A failure only costs the names, so it isn't allowed to break the page.
  */
 export async function trackArtists(data, ownUris, sparql) {
 	const tracks = new Map();
@@ -37,14 +24,13 @@ export async function trackArtists(data, ownUris, sparql) {
 			}
 		`);
 		for (const { track, artist, label } of bindings) {
-			const found = tracks.get(track.value)?.artists ?? [];
+			const found = tracks.get(track.value) ?? [];
 			if (artist && !found.some(other => other.uri === artist.value)) found.push({ uri: artist.value, label: label.value });
-			tracks.set(track.value, { artists: found });
+			tracks.set(track.value, found);
 		}
-		for (const track of tracks.values()) {
-			track.artists.sort((a, b) => a.label.localeCompare(b.label));
-			track.names = track.artists.map(artist => artist.label);
-			if (track.artists.length === 1 && ownUris.includes(track.artists[0].uri)) track.artists = [];
+		for (const [track, found] of tracks) {
+			if (found.length === 1 && ownUris.includes(found[0].uri)) tracks.set(track, []);
+			else found.sort((a, b) => a.label.localeCompare(b.label));
 		}
 	} catch (error) {
 		console.error(`Artist lookup failed: ${error.message}`);

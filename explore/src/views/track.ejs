@@ -3,7 +3,7 @@
 <%- include('partials/navigation') %>		<main class="<%= track.hasWords ? 'track-wide' : 'track-narrow' %>">
 		<a href="/explore">&lt;- Home</a>
 		<div class="module track" <% if (category) { %>data-category="<%= category %>"<% } %>>
-			<h1><%= track.title ?? prefLabel %></h1>
+			<h1><%= prefLabel %></h1>
 			<div class='item-info'>
 				<div class="item-header">
 					<%# An empty categories map shows byline links as plain links, separated by commas %>

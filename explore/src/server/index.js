@@ -13,7 +13,7 @@ import { createWikimediaLookup } from './wikimedia.js';
 import { chooseTemplate } from './templates.js';
 import { buildTrackPage } from './trackPage.js';
 import { buildEventPage } from './eventPage.js';
-import { trackArtists, withoutOwnArtist } from './trackArtists.js';
+import { trackArtists } from './trackArtists.js';
 import { nativeLanguages, INDIGENOUS_GROUP } from './languageTable.js';
 import { buildPlacePage, GROUPED_PREDICATES, FULL_PREDICATES } from './placePage.js';
 import { placeTypes, plainNames } from './placeGroups.js';
@@ -272,10 +272,6 @@ app.get('/search', catchErrors(async (req, res) => {
 	}
 	const data = await response.json();
 	const tracks = await trackArtists(data.hits.map(hit => ({ uri: hit.document.id })), [], sparqlFetch);
-	for (const { document } of data.hits) {
-		const track = tracks.get(document.id);
-		if (track) document.pref_label = withoutOwnArtist(document.pref_label, track.names);
-	}
 	// Apply disambiguation: compute display labels only where label collisions exist.
 	data.hits = computeDisplayLabels(data.hits);
 	res.render('search', { ...data, tracks });
@@ -596,8 +592,6 @@ app.get('/item', catchErrors(async (req, res) => {
 	renameHeadings(predicates, template);
 
 	const track = template === 'track' ? buildTrackPage(predicates, typeEntries, unlabelled) : null;
-	// The heading has the artists under it
-	if (track) track.title = withoutOwnArtist(prefLabel, track.artists.map(artist => artist.label));
 
 	let event = null;
 	if (template === 'event') {
@@ -627,7 +621,6 @@ app.get('/item', catchErrors(async (req, res) => {
 
 	res.render(template, {
 		tracks,
-		withoutOwnArtist,
 		place,
 		event,
 		track,
@@ -719,7 +712,6 @@ app.get('/predicate-objects', catchErrors(async (req, res) => {
 
 	res.render('predicate-objects', {
 		tracks,
-		withoutOwnArtist,
 		uri,
 		subjectLabel,
 		predicate,
