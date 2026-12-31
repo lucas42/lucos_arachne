@@ -69,7 +69,7 @@ body[data-category] .module.place h2.predicate-label {
 .place .item-info ul:not(.branches, .chip-list) {
 	display: flow-root;
 }
-body[data-category] details > summary {
+body[data-category] details:not(.translate-parts) > summary {
 	border-left: 4px solid var(--category-border);
 	padding-left: 6px;
 }
@@ -237,7 +237,8 @@ main.track-wide {
 	flex-wrap: wrap;
 	gap: 8px;
 }
-.item-links a {
+.item-links a,
+.button {
 	min-width: 4em;
 	border-style: outset;
 	border-radius: 7px;
@@ -248,10 +249,17 @@ main.track-wide {
 	border-color: #002d30;
 	text-decoration: none;
 }
-.item-links a:hover {
+/* Links keep their underline colours to themselves; buttons don't */
+a.button:link,
+a.button:visited {
+	color: #002d30;
+}
+.item-links a:hover,
+.button:hover {
 	background-color: #abe2e6;
 }
-.item-links a:active {
+.item-links a:active,
+.button:active {
 	border-style: inset;
 }
 .item-image {
@@ -516,13 +524,65 @@ body[data-category] .facts > :nth-child(n + 3) {
 	border-radius: 5px;
 	padding: 1rem;
 }
-.lyrics h2 {
-	margin-top: 0;
+/* The heading and the translate button share a cell, so that the parts listed
+ * when the button is opened can use the full width below */
+.lyrics-header {
+	display: grid;
+	align-items: start;
+	margin-bottom: 1em;
 }
-.translate-links {
+.lyrics-header > * {
+	grid-area: 1 / 1;
+}
+.lyrics-header h2 {
+	margin: 0;
+}
+/* The heading's underline goes under the whole line, clear of the button */
+body[data-category] .module .lyrics-header h2 {
+	border-bottom: none;
+}
+body[data-category] .lyrics-header {
+	border-bottom: 2px solid var(--category-border);
+	padding-bottom: 6px;
+}
+.lyrics-header > .button {
+	align-self: center;
+}
+.lyrics-header > .button,
+.lyrics-header summary {
+	justify-self: end;
+	margin-top: 4px;
+	border-style: outset;
+	border-width: medium;
+}
+.lyrics-header details {
+	margin: 0;
+}
+.translate-parts summary {
+	width: fit-content;
+	margin-left: auto;
+	list-style: none;
+}
+.translate-parts summary::-webkit-details-marker {
+	display: none;
+}
+/* The empty alternative text stops the arrow being read out */
+.translate-parts summary::after {
+	content: " ▾";
+	content: " ▾" / "";
+}
+.translate-parts[open] summary::after {
+	content: " ▴";
+	content: " ▴" / "";
+}
+.translate-parts ul {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px 16px;
+	justify-content: flex-end;
+	gap: 8px;
+	list-style: none;
+	margin: 14px 0 0;
+	padding: 0;
 }
 .lyrics .prewrap {
 	font-family: Georgia, "Times New Roman", serif;

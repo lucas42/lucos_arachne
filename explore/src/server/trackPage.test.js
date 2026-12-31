@@ -115,7 +115,7 @@ test('renders lyrics and comments without added whitespace', async () => {
 	});
 	assert.match(html, /<div class="prewrap" lang="ga">One\nTwo<\/div>/);
 	assert.match(html, /<dt>Comment<\/dt>\s*<dd><p class="prewrap">Nice<\/p><\/dd>\s*<\/dl>/);
-	assert.match(html, /<p>Content warning: <a href="\/explore\/item\?uri=urn%3Awar">War<\/a><\/p>\s*<section class="lyrics">\s*<h2>Lyrics<\/h2>/);
+	assert.match(html, /<p>Content warning: <a href="\/explore\/item\?uri=urn%3Awar">War<\/a><\/p>\s*<section class="lyrics">\s*<div class="lyrics-header">\s*<h2>Lyrics<\/h2>/);
 	assert.match(html, /<main class="track-wide">/);
 });
 
