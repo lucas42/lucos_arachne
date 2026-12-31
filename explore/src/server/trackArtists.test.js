@@ -26,7 +26,7 @@ test('shows the list without artists if the lookup fails', async () => {
 
 test('reads "by A, B and C" after a track', async () => {
 	const artists = await trackArtists(data, [], rows([['urn:one', 'Al'], ['urn:one', 'Bo'], ['urn:one', 'Cy']]));
-	const html = await ejs.renderFile(fileURLToPath(new URL('../views/partials/list-value.ejs', import.meta.url)), { value: { uri: 'urn:one', label: 'Song (al)' }, tracks: artists, categories: new Map([['urn:one', 'Musical'], ['urn:Al', 'Person']]) });
+	const html = await ejs.renderFile(fileURLToPath(new URL('../views/partials/list-value.ejs', import.meta.url)), { value: { uri: 'urn:one', label: 'Song' }, tracks: artists, categories: new Map([['urn:one', 'Musical'], ['urn:Al', 'Person']]) });
 	const link = (uri, label) => `<a href="/explore/item?uri=${encodeURIComponent(uri)}">${label}</a>`;
 	assert.equal(html, `${link('urn:one', 'Song')} by ${link('urn:Al', 'Al')}, ${link('urn:Bo', 'Bo')} and ${link('urn:Cy', 'Cy')}`);
 });
