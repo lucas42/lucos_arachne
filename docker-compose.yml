@@ -54,6 +54,7 @@ services:
     environment:
       - PORT=8099
       - LOGANNE_ENDPOINT
+      - KEY_LUCOS_LOGANNE
       - SCHEDULE_TRACKER_ENDPOINT
       - KEY_LUCOS_ARACHNE
       - KEY_LUCOS_EOLAS

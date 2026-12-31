@@ -9,6 +9,7 @@ os.environ.setdefault("KEY_LUCOS_ARACHNE", "test-key")
 # Required by the real loganne client (imported in the real-transport test below)
 os.environ.setdefault("SYSTEM", "lucos_arachne")
 os.environ.setdefault("LOGANNE_ENDPOINT", "http://stub-loganne/events")
+os.environ.setdefault("KEY_LUCOS_LOGANNE", "test-key")
 
 _update_loganne_mock = MagicMock()
 _update_schedule_tracker_mock = MagicMock()
