@@ -12,7 +12,8 @@ const check = (parts) => parts.forEach(part => {
 test('one link carries short lyrics whole', () => {
 	const [link, ...rest] = translateLinks('Une ligne\r\nUne autre & la fin');
 	assert.equal(rest.length, 0);
-	assert.equal(link.label, 'Translate with Google');
+	assert.equal(link.label, 'Translate');
+	assert.equal(link.title, 'Translate lyrics with Google (opens in a new tab)');
 	assert.equal(new URL(link.href).searchParams.get('text'), 'Une ligne\nUne autre & la fin');
 });
 
@@ -24,7 +25,9 @@ test('splits long lyrics between lines, losing none', () => {
 		check(parts);
 		assert.equal(parts.join('\n'), text);
 	}
-	assert.match(translateLinks(Array(700).fill('la petite maison').join('\n'))[0].label, /: part 1 of 3$/);
+	const [first] = translateLinks(Array(700).fill('la petite maison').join('\n'));
+	assert.equal(first.label, 'Part 1');
+	assert.match(first.title, /^Part 1 of 3: translate lyrics/);
 });
 
 test('splits a line which is too long by itself', () => {

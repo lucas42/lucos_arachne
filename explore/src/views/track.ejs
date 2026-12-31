@@ -31,12 +31,19 @@
 							<% } %>
 							<% if (track.lyrics.length) { %>
 								<section class="lyrics">
-									<h2>Lyrics</h2>
-									<% if (track.translateLinks.length) { %>
-										<p class="translate-links"><% for (const link of track.translateLinks) { %>
-											<a href="<%= link.href %>" target="_blank" rel="noopener noreferrer"><%= link.label %> (new tab)</a><% } %>
-										</p>
-									<% } %>
+									<div class="lyrics-header">
+										<h2>Lyrics</h2>
+										<% if (track.translateLinks.length === 1) { %>
+<%- include('partials/translate-link', { link: track.translateLinks[0] }) %>
+										<% } else if (track.translateLinks.length) { %>
+											<details class="translate-parts">
+												<summary class="button" title="Translate lyrics with Google" aria-label="Translate lyrics with Google">Translate</summary>
+												<ul><% for (const link of track.translateLinks) { %>
+													<li><%- include('partials/translate-link', { link }) %></li><% } %>
+												</ul>
+											</details>
+										<% } %>
+									</div>
 									<% for (const value of track.lyrics) { %>
 										<div class="prewrap"<% if (track.lyricsLang) { %> lang="<%= track.lyricsLang %>"<% } %>><%- include('partials/value', { value }) %></div>
 									<% } %>

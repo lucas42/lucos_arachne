@@ -47,6 +47,10 @@ export function translateLinks(text) {
 	const parts = splitText(text);
 	return parts.map((part, i) => ({
 		href: PREFIX + encodeURIComponent(part),
-		label: parts.length > 1 ? `Translate with Google: part ${i + 1} of ${parts.length}` : 'Translate with Google',
+		label: parts.length > 1 ? `Part ${i + 1}` : 'Translate',
+		// Says what the short label doesn't
+		title: parts.length > 1
+			? `Part ${i + 1} of ${parts.length}: translate lyrics with Google (opens in a new tab)`
+			: 'Translate lyrics with Google (opens in a new tab)',
 	}));
 }
