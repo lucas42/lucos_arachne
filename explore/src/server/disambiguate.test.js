@@ -76,8 +76,8 @@ test('rule 2: unique label with contained_in → no disambiguation suffix', () =
 
 test('rule 3: same type, artist present → bracket format', () => {
 	const hits = [
-		makeHit('Yesterday', 'Track', { artist: 'The Beatles' }),
-		makeHit('Yesterday', 'Track', { artist: 'Matt Monro' }),
+		makeHit('Yesterday', 'Album', { artist: 'The Beatles' }),
+		makeHit('Yesterday', 'Album', { artist: 'Matt Monro' }),
 	];
 	const result = computeDisplayLabels(hits);
 	assert.equal(result[0].displayLabel, 'Yesterday (The Beatles)');
@@ -130,4 +130,9 @@ test('preserves all original hit properties', () => {
 	const result = computeDisplayLabels(hits);
 	assert.equal(result[0].document.id, 'http://example.org/paris');
 	assert.equal(result[0].document.extra, 42);
+});
+
+test('same-title tracks get no suffix, as their artists are listed beside them', () => {
+	const hits = [makeHit('Song', 'Track', { artist: 'Al' }), makeHit('Song', 'Track')];
+	assert.deepEqual(computeDisplayLabels(hits).map(hit => hit.displayLabel), ['Song', 'Song']);
 });

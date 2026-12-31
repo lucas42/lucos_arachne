@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { trackArtists } from './trackArtists.js';
 
 const ejs = createRequire(import.meta.url)('ejs');
-const rows = pairs => async () => pairs.map(([track, artist]) => ({ track: { value: track }, artist: { value: `urn:${artist}` }, label: { value: artist } }));
+const rows = pairs => async () => pairs.map(([track, artist]) => ({ track: { value: track }, ...(artist && { artist: { value: `urn:${artist}` }, label: { value: artist } }) }));
 const data = [{ uri: 'urn:one' }, { uri: 'urn:two' }];
 
 test('gives each track its artists, in name order', async () => {
@@ -16,7 +16,7 @@ test('gives each track its artists, in name order', async () => {
 
 test('leaves out the artist whose page it is, unless there are others', async () => {
 	const artists = await trackArtists(data, ['urn:Al'], rows([['urn:one', 'Al'], ['urn:two', 'Al'], ['urn:two', 'Bo']]));
-	assert.equal(artists.has('urn:one'), false);
+	assert.deepEqual(artists.get('urn:one'), []);
 	assert.equal(artists.get('urn:two').length, 2);
 });
 
@@ -26,7 +26,13 @@ test('shows the list without artists if the lookup fails', async () => {
 
 test('reads "by A, B and C" after a track', async () => {
 	const artists = await trackArtists(data, [], rows([['urn:one', 'Al'], ['urn:one', 'Bo'], ['urn:one', 'Cy']]));
-	const html = await ejs.renderFile(fileURLToPath(new URL('../views/partials/list-value.ejs', import.meta.url)), { value: { uri: 'urn:one', label: 'Song' }, artists });
+	const html = await ejs.renderFile(fileURLToPath(new URL('../views/partials/list-value.ejs', import.meta.url)), { value: { uri: 'urn:one', label: 'Song' }, tracks: artists, categories: new Map([['urn:one', 'Musical'], ['urn:Al', 'Person']]) });
 	const link = (uri, label) => `<a href="/explore/item?uri=${encodeURIComponent(uri)}">${label}</a>`;
 	assert.equal(html, `${link('urn:one', 'Song')} by ${link('urn:Al', 'Al')}, ${link('urn:Bo', 'Bo')} and ${link('urn:Cy', 'Cy')}`);
+});
+
+test('counts a track with no artist as a track, so it gets no chip', async () => {
+	const tracks = await trackArtists(data, [], rows([['urn:one', null]]));
+	const html = await ejs.renderFile(fileURLToPath(new URL('../views/partials/list-value.ejs', import.meta.url)), { value: { uri: 'urn:one', label: 'Song' }, tracks, categories: new Map([['urn:one', 'Musical']]) });
+	assert.equal(html, '<a href="/explore/item?uri=urn%3Aone">Song</a>');
 });

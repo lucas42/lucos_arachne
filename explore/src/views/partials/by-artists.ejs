@@ -1,0 +1,1 @@
+<% if (artists.length) { %> by <% artists.forEach((artist, i) => { if (i > 0) { %><%= i === artists.length - 1 ? ' and ' : ', ' %><% } %><%- include('item-link', { uri: artist.uri, label: artist.label, categories: new Map() }) %><% }) } %>

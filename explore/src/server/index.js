@@ -271,9 +271,10 @@ app.get('/search', catchErrors(async (req, res) => {
 		throw new Error(`Received ${response.status} error from search endpoint: ${response.statusText}`);
 	}
 	const data = await response.json();
+	const tracks = await trackArtists(data.hits.map(hit => ({ uri: hit.document.id })), [], sparqlFetch);
 	// Apply disambiguation: compute display labels only where label collisions exist.
 	data.hits = computeDisplayLabels(data.hits);
-	res.render('search', data);
+	res.render('search', { ...data, tracks });
 }));
 // High-fan-out threshold: predicates with more than this many objects are paginated.
 const HIGH_FAN_OUT_THRESHOLD = 50;
@@ -606,9 +607,9 @@ app.get('/item', catchErrors(async (req, res) => {
 		`);
 		event = buildEventPage(predicates, typeEntries, unlabelled, { start: years?.start?.value, end: years?.end?.value }, prefLabel);
 	}
-	const artists = await trackArtists(track ?? event ?? predicates, closureUris, sparqlFetch);
+	const tracks = await trackArtists(track ?? event ?? predicates, closureUris, sparqlFetch);
 	const native = template === 'place' ? await nativeLanguages(predicates[INDIGENOUS_GROUP]?.values ?? [], sparqlFetch) : new Map();
-	const categories = await itemCategories([track ?? event ?? predicates, [...artists.values()], [...native.values()]], sparqlFetch);
+	const categories = await itemCategories([track ?? event ?? predicates, [...native.values()]], sparqlFetch);
 	let place = null;
 	if (template === 'place') {
 		const grouped = GROUPED_PREDICATES.flatMap(predUri => predicates[predUri]?.values ?? []);
@@ -619,7 +620,7 @@ app.get('/item', catchErrors(async (req, res) => {
 	const image = await imagePromise;
 
 	res.render(template, {
-		artists,
+		tracks,
 		place,
 		event,
 		track,
@@ -707,17 +708,17 @@ app.get('/predicate-objects', catchErrors(async (req, res) => {
 	const values = processPhaseCBindings(pageBindings);
 	const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
-	const artists = await trackArtists(values, closureUris, sparqlFetch);
+	const tracks = await trackArtists(values, closureUris, sparqlFetch);
 
 	res.render('predicate-objects', {
-		artists,
+		tracks,
 		uri,
 		subjectLabel,
 		predicate,
 		predicateLabel,
 		totalCount,
 		values,
-		categories: await itemCategories([values, [...artists.values()]], sparqlFetch),
+		categories: await itemCategories(values, sparqlFetch),
 		page,
 		totalPages,
 		pageSize: PAGE_SIZE,

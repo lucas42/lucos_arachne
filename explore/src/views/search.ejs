@@ -19,7 +19,11 @@
 					const result = hits[ii];
 					const uri = result.document.id;
 				%>
+				<% if (result.document.type === 'Track') { %>
+				<li><%# No chip, as it reads as a sentence with its artists %><a href="/explore/item?uri=<%= encodeURIComponent(uri) %>"><%= result.displayLabel %></a><%- include('partials/by-artists', { artists: tracks.get(uri) ?? [] }) %><% if (result.document.category) { %><span class="visually-hidden">, <%= result.document.category %></span><% } %></li>
+				<% } else { %>
 				<li><a href="/explore/item?uri=<%= encodeURIComponent(uri) %>"<% if (result.document.category) { %> class="chip" data-category="<%= result.document.category %>"<% } %>><%= result.displayLabel %></a><% if (result.document.category) { %><span class="visually-hidden">, <%= result.document.category %></span><% } %></li>
+				<% } %>
 				<% } %>
 			</ul>
 			<span class="count">Showing <%= hits.length %> results out of <%= found %>.  </span>

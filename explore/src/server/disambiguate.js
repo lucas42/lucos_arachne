@@ -6,7 +6,8 @@
 //
 //   1. Different types     → `Label (Type)`
 //   2. Same-type Places    → `Label, ContainedIn`   (comma-separated, per spec)
-//   3. Same-type Tracks    → `Label (Artist)`
+//   3. Same-type Tracks    → `Label`, as their artists are listed beside them
+//      Others with an artist → `Label (Artist)`
 //   4. Fallback            → `Label (Type)`
 //
 // Disambiguation is ONLY shown when there is a label collision — unique labels
@@ -41,6 +42,11 @@ export function computeDisplayLabels(hits) {
 		}
 
 		// Same-type collision — apply type-specific disambiguation.
+
+		// Tracks are listed with their artists, which tells them apart.
+		if (type === 'Track') {
+			return { ...hit, displayLabel: pref_label };
+		}
 
 		// Rule 2: places with a contained_in label → comma-separated format.
 		if (contained_in) {
