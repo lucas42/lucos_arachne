@@ -7,7 +7,7 @@ name = "pypi"
 requests = "*"
 rdflib = "*"
 typesense = "*"
-lucos-loganne-pythonclient = "*"
+lucos-loganne-pythonclient = ">=3.0.0"
 lucos-schedule-tracker-pythonclient = ">=2.0.30"
 
 [dev-packages]
