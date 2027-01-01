@@ -26,7 +26,7 @@
     "@zazuko/yasgui": "^4.6.2",
     "css-loader": "^7.1.5",
     "folder-hash": "^6.0.0",
-    "lucos_navbar": "^2.3.4",
+    "lucos_navbar": "^2.3.5",
     "style-loader": "^4.0.0",
     "minimizer-webpack-plugin": "^5.16.3",
     "webpack-cli": "^8.0.0"
