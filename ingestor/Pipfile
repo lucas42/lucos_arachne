@@ -8,7 +8,7 @@ requests = "*"
 rdflib = "*"
 typesense = "*"
 lucos-loganne-pythonclient = ">=3.0.0"
-lucos-schedule-tracker-pythonclient = ">=2.0.30"
+lucos-schedule-tracker-pythonclient = ">=2.0.31"
 
 [dev-packages]
 
